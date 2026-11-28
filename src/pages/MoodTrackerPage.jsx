@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { StudentLayout } from '../components/Layout'
 import { useAuth } from '../contexts/AuthContext'
 import { logMood, getUserMoodHistory, getUserAssessments } from '../utils/databaseUtils'
@@ -118,6 +118,7 @@ const MoodTrackerPage = () => {
     setHistoryLoading(false)
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { loadData() }, [user])
 
   const handleSubmit = async (e) => {
@@ -146,18 +147,21 @@ const MoodTrackerPage = () => {
   }[latestStressLevel] || '#94a3b8'
 
   return (
-    <StudentLayout pageTitle="Mood Tracker">
-      <div className="max-w-3xl mx-auto px-4 py-6">
+    <StudentLayout>
+      <div className="mx-auto max-w-4xl px-2 py-2 sm:px-4">
 
         {/* Header */}
-        <div className="mb-6">
-          <div className="flex items-center gap-2 text-teal-700 text-2xl font-bold">
-            <Smile className="w-7 h-7" />
-            <h2>Mood Tracker</h2>
+        <div className="relative mb-6 overflow-hidden rounded-2xl bg-[#e6f4ef] px-7 py-5 sm:px-8">
+          <div className="relative z-10">
+            <div className="flex items-center gap-2 text-xl font-bold text-[#064e3b]">
+              <Smile className="h-6 w-6 text-[#087f68]" />
+              <h2>Mood Tracker</h2>
+            </div>
+            <p className="mt-1 text-sm text-[#5c7b83]">
+              Log your mood and track your mental health domains over time.
+            </p>
           </div>
-          <p className="text-gray-500 text-sm mt-1">
-            Log your mood and track your mental health domains over time.
-          </p>
+          <div className="absolute -bottom-12 -right-8 h-36 w-36 rounded-full bg-[#c3e6d8] opacity-80" />
         </div>
 
         {/* Latest assessment banner */}
@@ -192,8 +196,8 @@ const MoodTrackerPage = () => {
         {success && <div className="mb-4 p-4 bg-green-50 border border-green-200 text-green-700 rounded-xl text-sm">{success}</div>}
 
         {/* Mood input */}
-        <div className="bg-white border border-gray-100 rounded-2xl shadow-sm p-6 mb-6">
-          <h3 className="text-md font-semibold text-gray-900 mb-6">How are you feeling right now?</h3>
+        <div className="mb-6 rounded-2xl border border-[#d7e9e4] bg-white p-6 shadow-sm">
+          <h3 className="mb-6 text-lg font-bold text-[#064e3b]">How are you feeling right now?</h3>
           <form onSubmit={handleSubmit}>
             <div className="flex justify-center items-center gap-6 md:gap-8 mb-8">
               {moodEmojis.map((mood) => {
@@ -205,7 +209,7 @@ const MoodTrackerPage = () => {
                     <div className={`w-14 h-14 rounded-full border-2 flex items-center justify-center transition-all duration-200
                       ${isSelected
                         ? 'bg-amber-400 border-amber-500 text-gray-900 scale-110 shadow-md ring-4 ring-amber-100'
-                        : 'bg-amber-50 border-amber-300 text-gray-700 group-hover:scale-105 group-hover:border-amber-400'}`}>
+                        : 'bg-[#f4fbf8] border-[#b7dfd2] text-[#087f68] group-hover:scale-105 group-hover:border-[#62b99f]'}`}>
                       <MoodIcon className="w-8 h-8 stroke-[1.8]" />
                     </div>
                     <span className={`text-xs font-medium transition-colors ${isSelected ? 'text-gray-900 font-semibold' : 'text-gray-400 group-hover:text-gray-600'}`}>
@@ -218,12 +222,12 @@ const MoodTrackerPage = () => {
             <div className="mb-6">
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)}
                 placeholder="Add a note about how you're feeling (optional)..."
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm placeholder-gray-400 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-50 resize-none transition-all"
+                className="w-full resize-none rounded-xl border border-[#d7e9e4] bg-[#fbfefd] px-4 py-3 text-sm placeholder-gray-400 transition-all focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-50"
                 rows="3" />
             </div>
             <button type="submit" disabled={loading || moodScore === null}
               className={`w-full py-3 rounded-xl font-medium text-white text-sm transition-all duration-200
-                ${moodScore !== null ? 'bg-teal-600 hover:bg-teal-700 shadow-sm' : 'bg-teal-200 cursor-not-allowed text-teal-500/80'}`}>
+                ${moodScore !== null ? 'bg-[#087f68] hover:bg-[#056b59] shadow-sm' : 'bg-[#b7dfd2] cursor-not-allowed text-teal-500/80'}`}>
               {loading ? 'Logging Mood...' : 'Log My Mood'}
             </button>
           </form>
@@ -231,10 +235,10 @@ const MoodTrackerPage = () => {
 
         {/* Charts section */}
         {!historyLoading && (domainChartData.length > 0 || moodHistory.length > 0) && (
-          <div className="bg-white border border-gray-100 rounded-2xl shadow-sm p-6">
+          <div className="rounded-2xl border border-[#d7e9e4] bg-white p-6 shadow-sm">
 
             {/* Tab switcher */}
-            <div className="flex items-center gap-1 bg-gray-100 rounded-xl p-1 mb-5 w-fit">
+            <div className="mb-5 flex w-fit items-center gap-1 rounded-xl border border-[#d7e9e4] bg-[#e8f5f1] p-1">
               <button
                 onClick={() => setActiveTab('domains')}
                 className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${

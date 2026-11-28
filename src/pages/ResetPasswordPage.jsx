@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { updatePassword } from '../utils/authUtils'
+import { updatePassword, signOut } from '../utils/authUtils'
 import { Eye, EyeOff, CheckCircle } from 'lucide-react'
 import PasswordStrengthIndicator from '../components/PasswordStrengthIndicator'
 
@@ -53,9 +53,11 @@ const ResetPasswordPage = () => {
         return
       }
 
+      // End the recovery session so the user signs in fresh with the new password.
+      await signOut()
       setSuccess(true)
       setTimeout(() => {
-        navigate('/login')
+        navigate('/login', { replace: true })
       }, 3000)
     } catch (err) {
       console.error('Password reset error:', err)

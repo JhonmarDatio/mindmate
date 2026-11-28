@@ -9,12 +9,13 @@ import {
   getLevelColors, getDomainRecommendations,
   getCopingStrategies,
 } from '../utils/assessmentUtils'
+import { generateAICopingStrategies } from '../utils/aiSuggestionsUtils'
 import {
   RotateCcw, BookOpen, ChevronDown, ChevronUp,
   AlertTriangle, CheckCircle2, TrendingDown,
-  TrendingUp, Zap, Activity, Moon, Heart,
+  Zap, Activity, Moon, Heart,
   Users, GraduationCap, Dumbbell, Brain,
-  HelpingHand, ShieldAlert, Info,
+  HelpingHand, ShieldAlert, Info, Sparkles, Loader,
 } from 'lucide-react'
 
 // ── level styles ──────────────────────────────────────────────
@@ -63,16 +64,33 @@ const DOMAIN_ICON_COLOR = {
   crisis:      'text-red-500    bg-red-50',
 }
 
+// Saved domain_scores look like { stress: 67, sleep: 40 } (older rows may
+// store { stress: { percentage: 67 } }). Convert to the breakdown shape.
+const domainsFromSaved = (saved) =>
+  Object.entries(saved)
+    .map(([domain, value]) => {
+      const percentage = typeof value === 'number' ? value : Number(value?.percentage ?? 0)
+      return {
+        domain,
+        percentage,
+        level: percentage <= 25 ? 'Low' : percentage <= 50 ? 'Mild' : percentage <= 75 ? 'Moderate' : 'High',
+      }
+    })
+    .sort((a, b) => b.percentage - a.percentage)
+
 // ── component ─────────────────────────────────────────────────
 export default function AssessmentResultPage() {
   const { user } = useAuth()
   const location = useLocation()
 
   const [assessment, setAssessment]         = useState(location.state?.assessment || null)
-  const [answers, setAnswers]               = useState(location.state?.answers || null)
+  const [answers]                           = useState(location.state?.answers || null)
   const [loading, setLoading]               = useState(!location.state?.assessment)
   const [domains, setDomains]               = useState([])
   const [expandedDomain, setExpandedDomain] = useState(null)
+  const [aiSuggestions, setAiSuggestions]   = useState([])
+  const [loadingAI, setLoadingAI]           = useState(false)
+  const [fromAI, setFromAI]                 = useState(true)
 
   useEffect(() => {
     if (!assessment) {
@@ -83,9 +101,41 @@ export default function AssessmentResultPage() {
     }
   }, [assessment, user])
 
+  // Domains: prefer the scores saved with the assessment (works after a reload),
+  // fall back to recomputing from the answers passed by AssessmentPage.
   useEffect(() => {
-    if (answers) setDomains(getDomainBreakdown(answers))
-  }, [answers])
+    if (assessment?.domain_scores && Object.keys(assessment.domain_scores).length > 0) {
+      setDomains(domainsFromSaved(assessment.domain_scores))
+    } else if (answers) {
+      setDomains(getDomainBreakdown(answers))
+    }
+  }, [assessment, answers])
+
+  // AI suggestions: generated once per assessment on the server, then cached
+  const assessmentId = assessment?.id
+  useEffect(() => {
+    if (!assessmentId) return
+    let cancelled = false
+    const level = assessment.stress_level || getStressLevel(assessment.percentage)
+
+    if (Array.isArray(assessment.ai_suggestions) && assessment.ai_suggestions.length > 0) {
+      setAiSuggestions(assessment.ai_suggestions)
+      setFromAI(true)
+      return
+    }
+
+    setLoadingAI(true)
+    generateAICopingStrategies(assessmentId, level)
+      .then(({ suggestions, fromAI: ai }) => {
+        if (cancelled) return
+        setAiSuggestions(suggestions)
+        setFromAI(ai)
+      })
+      .finally(() => { if (!cancelled) setLoadingAI(false) })
+
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assessmentId])
 
   if (loading) {
     return (
@@ -106,7 +156,7 @@ export default function AssessmentResultPage() {
   const level      = assessment.stress_level || getStressLevel(assessment.percentage)
   const percentage = assessment.percentage || 0
   const score      = assessment.score || 0
-  const strategies = getCopingStrategies(level)
+  const strategies = aiSuggestions.length > 0 ? aiSuggestions : getCopingStrategies(level)
   const card       = overallCard[level] || overallCard.Low
   const CardIcon   = card.icon
 
@@ -141,7 +191,7 @@ export default function AssessmentResultPage() {
 
         {/* ── DOMAIN BREAKDOWN ── */}
         {domains.length > 0 && (
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm mb-6 overflow-hidden">
+          <div className="mb-6 overflow-hidden rounded-2xl border border-[#d7e9e4] bg-white shadow-sm">
             <div className="px-5 py-4 border-b border-gray-100">
               <h3 className="font-bold text-gray-800 text-sm">Domain Breakdown</h3>
               <p className="text-xs text-gray-400 mt-0.5">Your scores across 7 mental health areas</p>
@@ -238,18 +288,51 @@ export default function AssessmentResultPage() {
           </div>
         )}
 
-        {/* ── COPING STRATEGIES ── */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 mb-6">
-          <h3 className="font-bold text-gray-800 text-sm mb-4">General Coping Strategies</h3>
-          <div className="space-y-2.5">
-            {strategies.map((item, i) => (
-              <div key={i} className="flex items-center gap-3 bg-gray-50 p-3 rounded-xl">
-                <div className="w-7 h-7 rounded-lg bg-teal-100 flex items-center justify-center flex-shrink-0">
-                  <span className="text-xs font-bold text-teal-700">{i + 1}</span>
-                </div>
-                <p className="text-sm text-gray-700">{item.title}</p>
+        {/* ── COPING STRATEGIES (AI-POWERED) ── */}
+        <div className="mb-6 rounded-2xl border border-[#d7e9e4] bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-purple-500" />
+              <h3 className="font-bold text-gray-800 text-sm">
+                {fromAI ? 'AI-Powered Personalized Strategies' : 'Suggested Coping Strategies'}
+              </h3>
+            </div>
+            {loadingAI && (
+              <div className="flex items-center gap-2 text-xs text-purple-600">
+                <Loader className="w-3 h-3 animate-spin" />
+                <span>Generating...</span>
               </div>
-            ))}
+            )}
+          </div>
+          
+          {loadingAI ? (
+            <div className="space-y-3">
+              {[1, 2, 3, 4, 5].map(i => (
+                <div key={i} className="flex items-center gap-3 animate-pulse">
+                  <div className="w-1.5 h-1.5 rounded-full bg-gray-300 flex-shrink-0"></div>
+                  <div className="flex-1 h-3.5 bg-gray-200 rounded"></div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <ul className="list-disc pl-5 space-y-2 marker:text-purple-500">
+              {strategies.map((item, i) => (
+                <li key={i} className="text-sm text-gray-700 leading-relaxed pl-1">
+                  {typeof item === 'string' ? item : item.title}
+                </li>
+              ))}
+            </ul>
+          )}
+          
+          <div className="mt-4 p-3 bg-purple-50 rounded-xl border border-purple-100">
+            <p className="text-xs text-purple-700 flex items-start gap-2">
+              <Sparkles className="w-3 h-3 flex-shrink-0 mt-0.5" />
+              <span>
+                {fromAI
+                  ? 'These suggestions are personalized based on your assessment results and generated by AI to help you manage stress effectively.'
+                  : 'Personalized AI suggestions are unavailable right now, so these are general strategies for your stress level. Check back later for personalized ones.'}
+              </span>
+            </p>
           </div>
         </div>
 

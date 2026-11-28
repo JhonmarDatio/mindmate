@@ -1,52 +1,55 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import LoadingSpinner from './components/LoadingSpinner'
 
-// Pages
+// Public pages (small, loaded eagerly)
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import EmailVerificationPage from './pages/EmailVerificationPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
-import StudentDashboard from './pages/StudentDashboard'
-import AssessmentPage from './pages/AssessmentPage'
-import AssessmentResultPage from './pages/AssessmentResultPage'
-import MoodTrackerPage from './pages/MoodTrackerPage'
-import ChatPage from './pages/ChatPage'
-import CopingStrategiesPage from './pages/CopingStrategiesPage'
 
-// Counselor pages (previously "Admin")
-import AdminDashboard from './pages/AdminDashboard'
-import AdminAssessmentsPage from './pages/AdminAssessmentsPage'
-import AdminRiskMonitoringPage from './pages/AdminRiskMonitoringPage'
+// Role pages are code-split so students never download admin/chart code they don't use
+const StudentDashboard      = lazy(() => import('./pages/StudentDashboard'))
+const AssessmentPage        = lazy(() => import('./pages/AssessmentPage'))
+const AssessmentResultPage  = lazy(() => import('./pages/AssessmentResultPage'))
+const MoodTrackerPage       = lazy(() => import('./pages/MoodTrackerPage'))
+const ChatPage              = lazy(() => import('./pages/ChatPage'))
+const CopingStrategiesPage  = lazy(() => import('./pages/CopingStrategiesPage'))
 
-// Super Admin pages
-import SuperAdminDashboard from './pages/SuperAdminDashboard'
-import SuperAdminUsersPage from './pages/SuperAdminUsersPage'
+const AdminDashboard          = lazy(() => import('./pages/AdminDashboard'))
+const AdminAssessmentsPage    = lazy(() => import('./pages/AdminAssessmentsPage'))
+const AdminRiskMonitoringPage = lazy(() => import('./pages/AdminRiskMonitoringPage'))
+const AdminAnalyticsPage      = lazy(() => import('./pages/AdminAnalyticsPage'))
+
+const SuperAdminDashboard = lazy(() => import('./pages/SuperAdminDashboard'))
+const SuperAdminUsersPage = lazy(() => import('./pages/SuperAdminUsersPage'))
+
+const HOME_BY_ROLE = { student: '/', counselor: '/counselor', superadmin: '/superadmin' }
 
 // Protected Route Component
 const ProtectedRoute = ({ children, requiredRole = null }) => {
-  const { isAuthenticated, loading, profile, user } = useAuth()
+  const { isAuthenticated, loading, profile } = useAuth()
 
-  // Not authenticated at all and done loading — send to login
-  if (!loading && !isAuthenticated) return <Navigate to="/login" replace />
+  // Wait for the session AND the DB role before deciding anything
+  if (loading) return <LoadingSpinner />
+  if (!isAuthenticated) return <Navigate to="/login" replace />
 
-  // Still loading but no user yet — show spinner only on initial cold load
-  if (loading && !user) return <LoadingSpinner />
-
-  // We have a user — get role from profile (DB) or fallback to JWT metadata
-  const role = profile?.role || user?.user_metadata?.role || 'student'
-
-  // Role check — only redirect if we're sure about the role (profile loaded)
-  // If profile is still loading, render children optimistically to avoid flash
-  if (requiredRole && profile && role !== requiredRole) {
-    if (role === 'superadmin') return <Navigate to="/superadmin" replace />
-    if (role === 'counselor') return <Navigate to="/counselor" replace />
-    return <Navigate to="/" replace />
+  // Trust only the DB-loaded profile role — never JWT user_metadata
+  const role = profile?.role
+  if (requiredRole && role !== requiredRole) {
+    return <Navigate to={HOME_BY_ROLE[role] || '/login'} replace />
   }
 
-  return children
+  return <Suspense fallback={<LoadingSpinner />}>{children}</Suspense>
 }
+
+const protect = (role, Page) => (
+  <ProtectedRoute requiredRole={role}>
+    <Page />
+  </ProtectedRoute>
+)
 
 const App = () => {
   return (
@@ -61,80 +64,17 @@ const App = () => {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
 
           {/* Student Routes */}
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute requiredRole="student">
-                <StudentDashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/assessment"
-            element={
-              <ProtectedRoute requiredRole="student">
-                <AssessmentPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/assessment-result"
-            element={
-              <ProtectedRoute requiredRole="student">
-                <AssessmentResultPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/mood-tracker"
-            element={
-              <ProtectedRoute requiredRole="student">
-                <MoodTrackerPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/chat"
-            element={
-              <ProtectedRoute requiredRole="student">
-                <ChatPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/coping-strategies"
-            element={
-              <ProtectedRoute requiredRole="student">
-                <CopingStrategiesPage />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/"                  element={protect('student', StudentDashboard)} />
+          <Route path="/assessment"        element={protect('student', AssessmentPage)} />
+          <Route path="/assessment-result" element={protect('student', AssessmentResultPage)} />
+          <Route path="/mood-tracker"      element={protect('student', MoodTrackerPage)} />
+          <Route path="/chat"              element={protect('student', ChatPage)} />
+          <Route path="/coping-strategies" element={protect('student', CopingStrategiesPage)} />
 
-          {/* Counselor Routes (previously /admin) */}
-          <Route
-            path="/counselor"
-            element={
-              <ProtectedRoute requiredRole="counselor">
-                <AdminDashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/counselor/assessments"
-            element={
-              <ProtectedRoute requiredRole="counselor">
-                <AdminAssessmentsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/counselor/risk-monitoring"
-            element={
-              <ProtectedRoute requiredRole="counselor">
-                <AdminRiskMonitoringPage />
-              </ProtectedRoute>
-            }
-          />
+          {/* Counselor Routes */}
+          <Route path="/counselor"                 element={protect('counselor', AdminDashboard)} />
+          <Route path="/counselor/assessments"     element={protect('counselor', AdminAssessmentsPage)} />
+          <Route path="/counselor/risk-monitoring" element={protect('counselor', AdminRiskMonitoringPage)} />
 
           {/* Legacy /admin redirects → /counselor */}
           <Route path="/admin" element={<Navigate to="/counselor" replace />} />
@@ -142,22 +82,9 @@ const App = () => {
           <Route path="/admin/risk-monitoring" element={<Navigate to="/counselor/risk-monitoring" replace />} />
 
           {/* Super Admin Routes */}
-          <Route
-            path="/superadmin"
-            element={
-              <ProtectedRoute requiredRole="superadmin">
-                <SuperAdminDashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/superadmin/users"
-            element={
-              <ProtectedRoute requiredRole="superadmin">
-                <SuperAdminUsersPage />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/superadmin"           element={protect('superadmin', SuperAdminDashboard)} />
+          <Route path="/superadmin/users"     element={protect('superadmin', SuperAdminUsersPage)} />
+          <Route path="/superadmin/analytics" element={protect('superadmin', AdminAnalyticsPage)} />
 
           {/* Catch all */}
           <Route path="*" element={<Navigate to="/" replace />} />
