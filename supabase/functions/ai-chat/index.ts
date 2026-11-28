@@ -6,12 +6,22 @@
 //   student_suggestions   – coping strategies for the caller's own assessment (cached)
 //   counselor_suggestions – intervention recommendations for staff (cached)
 //
-// Secrets: UNROUTER_API_KEY (required), AI_MODEL (optional)
+// Provider: Groq (OpenAI-compatible), called directly — no third-party router.
+// The key secret keeps its old name for compatibility.
+// Secrets: UNROUTER_API_KEY (required: the Groq key), AI_API_URL / AI_MODEL / AI_RISK_MODEL (optional overrides)
 
 import { adminClient, corsHeaders, getCaller, json } from '../_shared/common.ts'
 
-const UNROUTER_API_URL = 'https://api.unrouter.com/v3/chat/completions'
-const AI_MODEL = Deno.env.get('AI_MODEL') || 'claude-sonnet-4-20250514'
+const UNROUTER_API_URL = Deno.env.get('AI_API_URL') || 'https://api.groq.com/openai/v1/chat/completions'
+const AI_MODEL = Deno.env.get('AI_MODEL') || 'openai/gpt-oss-120b'
+// Small, fast model for the one-word risk classification
+const AI_RISK_MODEL = Deno.env.get('AI_RISK_MODEL') || 'openai/gpt-oss-20b'
+
+// gpt-oss models "think" before answering and those thinking tokens count
+// toward max_tokens, so keep reasoning short and give extra token headroom.
+// (Only gpt-oss: other reasoning models on Groq accept different reasoning_effort values.)
+const isReasoningModel = (model: string) => /gpt-oss/i.test(model)
+const REASONING_HEADROOM = 600
 
 const CHAT_LIMIT_PER_HOUR = 30
 const MAX_MESSAGE_LENGTH = 2000
@@ -117,13 +127,17 @@ Guidelines:
 4. Mix immediate relief, daily habits, social support and professional help.
 5. For High stress, put talking to the guidance counselor and the NCMH hotline (1553) first.
 6. Each suggestion is ONE sentence. No emojis.
+7. All 10 must be clearly different from each other — no two about the same technique
+   (e.g. not two breathing exercises). Cover the student's weakest domains first.
+8. If "previously given suggestions" are listed, do NOT repeat or rephrase them —
+   offer new ideas, though you may build on one ("Now that you journal, try...").
 
-Return ONLY a JSON array of 6-8 strings, for example:
+Return ONLY a JSON array of exactly 10 strings, for example:
 ["Suggestion one.", "Suggestion two."]`
 
 const COUNSELOR_SUGGESTIONS_PROMPT = `You are an experienced school counselor advising a guidance counselor at a Philippine college who is reviewing a student's mental health screening result.
 
-Give 6-8 professional, evidence-based next steps: observations, recommended interventions (e.g. CBT-based techniques, psychoeducation, safety planning), referral considerations and follow-up timing.
+Give exactly 10 distinct, professional, evidence-based next steps: observations, recommended interventions (e.g. CBT-based techniques, psychoeducation, safety planning), referral considerations and follow-up timing.
 For High results, start with risk assessment and safety planning. Use Philippine resources (NCMH Crisis Hotline 1553), not US hotlines.
 This is a screening tool, not a diagnosis — phrase recommendations accordingly.
 
@@ -132,14 +146,27 @@ Return ONLY a JSON array of strings, one recommendation per item.`
 // ── AI CALL ────────────────────────────────────────────────────
 type Msg = { role: 'system' | 'user' | 'assistant'; content: string }
 
-async function callAI(messages: Msg[], maxTokens: number, temperature: number, timeoutMs: number): Promise<string> {
+async function callAI(messages: Msg[], maxTokens: number, temperature: number, timeoutMs: number, model = AI_MODEL): Promise<string> {
   const apiKey = Deno.env.get('UNROUTER_API_KEY')
   if (!apiKey) throw new Error('UNROUTER_API_KEY is not set')
+  if (!UNROUTER_API_URL) throw new Error('AI_API_URL is not set')
+
+  const reasoning = isReasoningModel(model)
+  const payload: Record<string, unknown> = {
+    model,
+    messages,
+    max_tokens: reasoning ? maxTokens + REASONING_HEADROOM : maxTokens,
+    temperature,
+  }
+  if (reasoning) {
+    payload.reasoning_effort = 'low'      // short thinking → faster, cheaper, fits the token budget
+    payload.include_reasoning = false     // only the final answer comes back in `content`
+  }
 
   const res = await fetch(UNROUTER_API_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: AI_MODEL, messages, max_tokens: maxTokens, temperature }),
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(timeoutMs),
   })
   if (!res.ok) throw new Error(`AI service error ${res.status}: ${await res.text()}`)
@@ -172,7 +199,7 @@ async function classifyRisk(message: string): Promise<'high' | 'moderate' | 'low
   try {
     const raw = await callAI(
       [{ role: 'system', content: RISK_SYSTEM_PROMPT }, { role: 'user', content: message }],
-      20, 0, 10_000,
+      20, 0, 10_000, AI_RISK_MODEL,
     )
     const risk = JSON.parse(raw.replace(/```(?:json)?/g, '').trim()).risk
     return risk === 'high' || risk === 'moderate' ? risk : 'low'
@@ -284,7 +311,7 @@ async function handleSuggestions(body: Record<string, unknown>, caller: { id: st
   const admin = adminClient()
   const { data: a, error } = await admin
     .from('assessments')
-    .select('id, user_id, stress_level, percentage, domain_scores, ai_suggestions')
+    .select('id, user_id, stress_level, percentage, domain_scores, ai_suggestions, created_at')
     .eq('id', assessmentId)
     .single()
 
@@ -306,18 +333,57 @@ async function handleSuggestions(body: Record<string, unknown>, caller: { id: st
   }
   // Only staff may force a regenerate; otherwise every refresh is a paid AI call.
   const refresh = body.refresh === true && isStaff
-  if (Array.isArray(cached) && cached.length > 0 && !refresh) {
+  // Old lists had 6-8 items → regenerate once. 9 is accepted so a rare
+  // de-duplicated list of 9 does not trigger a paid AI call on every visit.
+  const cacheIsComplete = Array.isArray(cached) && cached.length >= (audience === 'student' ? 9 : 1)
+  if (cacheIsComplete && !refresh) {
     return json({ suggestions: cached, cached: true })
+  }
+
+  let context = describeAssessment(a)
+
+  // Students: show the AI what this student already got, so a new assessment
+  // brings new ideas instead of the same list again.
+  if (audience === 'student') {
+    const { data: previous } = await admin
+      .from('assessments')
+      .select('stress_level, percentage, ai_suggestions, created_at')
+      .eq('user_id', a.user_id)
+      .lt('created_at', a.created_at)
+      .order('created_at', { ascending: false })
+      .limit(2)
+
+    if (previous && previous.length > 0) {
+      const last = previous[0]
+      const NL = String.fromCharCode(10)
+      context += `${NL}${NL}Previous result: ${last.stress_level} (${last.percentage}%) - `
+        + (a.percentage < last.percentage ? 'improving.' : a.percentage > last.percentage ? 'getting worse.' : 'about the same.')
+
+      const given = [...new Set(previous.flatMap((p) => (Array.isArray(p.ai_suggestions) ? p.ai_suggestions : [])))]
+      if (given.length > 0) {
+        context += `${NL}${NL}Previously given suggestions (do not repeat or rephrase):${NL}`
+          + given.map((g) => `- ${g}`).join(NL)
+      }
+    }
   }
 
   const text = await callAI(
     [
       { role: 'system', content: audience === 'student' ? STUDENT_SUGGESTIONS_PROMPT : COUNSELOR_SUGGESTIONS_PROMPT },
-      { role: 'user', content: describeAssessment(a) },
+      { role: 'user', content: context },
     ],
-    1024, 0.7, 30_000,
+    1500, audience === 'student' ? 0.9 : 0.6, 40_000,
   )
-  const suggestions = parseStringArray(text).slice(0, 10)
+  // Drop exact/near duplicates the model may still produce, then keep 10
+  const seenText = new Set<string>()
+  const suggestions = parseStringArray(text)
+    .filter((t) => {
+      const key = t.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim()
+      if (seenText.has(key)) return false
+      seenText.add(key)
+      return true
+    })
+    .slice(0, 10)
   if (suggestions.length === 0) throw new Error('Could not parse suggestions')
 
   if (audience === 'student') {

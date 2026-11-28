@@ -2,13 +2,18 @@ import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { signIn, resendVerificationEmail } from '../utils/authUtils'
 import { Brain, Eye, EyeOff, ArrowRight } from 'lucide-react'
+import { AUTH_URL_ERROR, clearRecoveryPending } from '../supabaseClient'
+
+const LINK_ERROR = AUTH_URL_ERROR
+  ? 'That email link is invalid or has expired. Please request a new one.'
+  : ''
 
 const LoginPage = () => {
   const navigate = useNavigate()
   const [email, setEmail]     = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError]     = useState('')
+  const [error, setError]     = useState(LINK_ERROR)
   const [showResendEmail, setShowResendEmail] = useState(false)
   const [resendingEmail, setResendingEmail]   = useState(false)
   const [showPassword, setShowPassword]       = useState(false)
@@ -29,6 +34,8 @@ const LoginPage = () => {
         setLoading(false)
         return
       }
+      // A normal login ends any unfinished password reset in this tab.
+      clearRecoveryPending()
       // App.jsx routes from the database-backed profile after AuthContext loads.
       navigate('/', { replace: true })
     } catch {

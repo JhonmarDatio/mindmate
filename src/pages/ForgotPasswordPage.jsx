@@ -1,82 +1,75 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
 import { sendPasswordReset } from '../utils/authUtils'
+import AuthLayout, { AuthField, AuthButton, AuthAlert, MailIcon, AuthFooter, AuthLink } from '../components/AuthLayout'
 
 const ForgotPasswordPage = () => {
-  const [email, setEmail] = useState('')
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
+  const [email, setEmail]     = useState('')
+  const [sentTo, setSentTo]   = useState('')
+  const [error, setError]     = useState('')
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
-    setMessage('')
-    setLoading(true)
 
-    const result = await sendPasswordReset(email)
-
-    if (result.success) {
-      setMessage(
-        'If an account exists for this email, a password reset instruction has been sent. Please check your inbox.'
-      )
-    } else {
-      setError(result.error || 'Unable to send reset instructions. Please try again.')
+    const address = email.trim()
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(address)) {
+      setError('Please enter a valid email address')
+      return
     }
 
+    setLoading(true)
+    const result = await sendPasswordReset(address)
     setLoading(false)
+
+    if (result.success) setSentTo(address)
+    else setError(result.error || 'Unable to send reset instructions. Please try again.')
   }
 
   return (
-    <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-xl shadow-md p-8">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Forgot Password</h1>
-          <p className="text-gray-600">Enter your email and we&apos;ll send you next steps.</p>
-        </div>
+    <AuthLayout
+      title="FORGOT PASSWORD"
+      subtitle="Enter your email and we'll send you a link to reset your password"
+    >
+      {error && <AuthAlert>{error}</AuthAlert>}
 
-        {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
-            {error}
-          </div>
-        )}
+      {sentTo ? (
+        <>
+          <AuthAlert type="success">
+            If an account exists for <strong>{sentTo}</strong>, a password reset link has been sent.
+            Open the link on this device to set a new password. Check your Spam or Promotions
+            folder if you don&apos;t see it.
+          </AuthAlert>
+          <AuthButton type="button" loading={loading} onClick={handleSubmit}>
+            {loading ? 'Sending...' : 'RESEND LINK'}
+          </AuthButton>
+        </>
+      ) : (
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <AuthField
+            icon={<MailIcon />}
+            type="email"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            required
+            autoComplete="email"
+            placeholder="example@gmail.com"
+            aria-label="Email address"
+          />
 
-        {message && (
-          <div className="mb-6 p-4 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">
-            {message}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent placeholder-gray-400"
-              placeholder="you@example.com"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-gray-900 text-white font-semibold py-3 rounded-lg hover:bg-gray-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {loading ? 'Sending...' : 'Send reset instructions'}
-          </button>
+          <AuthButton type="submit" loading={loading}>
+            {loading ? 'Sending...' : <><span>SEND RESET LINK</span><ArrowRight size={17} /></>}
+          </AuthButton>
         </form>
+      )}
 
-        <div className="mt-6 text-center text-sm text-gray-600">
-          Remembered your password?{' '}
-          <Link to="/login" className="text-teal-600 hover:text-teal-700 font-semibold">
-            Sign in
-          </Link>
-        </div>
-      </div>
-    </div>
+      <AuthFooter>
+        Remembered your password?{' '}
+        <AuthLink to="/login">Back to Login</AuthLink>
+      </AuthFooter>
+    </AuthLayout>
   )
 }
 

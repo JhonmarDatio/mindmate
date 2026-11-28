@@ -1,6 +1,7 @@
-import { lazy, Suspense } from 'react'
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
+import { isRecoveryPending, RECOVERY_EVENT } from './supabaseClient'
 import LoadingSpinner from './components/LoadingSpinner'
 
 // Public pages (small, loaded eagerly)
@@ -51,10 +52,31 @@ const protect = (role, Page) => (
   </ProtectedRoute>
 )
 
+// While a password-reset link is being used, keep the user on /reset-password.
+// The recovery session must not work as a normal login.
+const RecoveryGuard = () => {
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    const goToReset = () => {
+      if (isRecoveryPending() && window.location.pathname !== '/reset-password') {
+        navigate('/reset-password', { replace: true })
+      }
+    }
+    goToReset()
+    window.addEventListener(RECOVERY_EVENT, goToReset)
+    return () => window.removeEventListener(RECOVERY_EVENT, goToReset)
+  }, [location.pathname, navigate])
+
+  return null
+}
+
 const App = () => {
   return (
     <Router>
       <AuthProvider>
+        <RecoveryGuard />
         <Routes>
           {/* Public Routes */}
           <Route path="/login" element={<LoginPage />} />

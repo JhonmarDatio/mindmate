@@ -51,6 +51,11 @@ export const getFallbackStrategies = (level) => {
       "Write down 3 things you're thankful for each day.",
       'Stay connected with friends and family.',
       'Make time for hobbies and activities you enjoy.',
+      'Take a 20-minute walk outside a few times a week.',
+      'Plan your week ahead so deadlines never pile up.',
+      'Limit social media scrolling, especially before bed.',
+      'Learn one calming technique now so it is ready when stress comes.',
+      'Check in with a classmate who might be having a harder time.',
     ],
     Mild: [
       'Take 5-10 minute breaks between study sessions.',
@@ -59,6 +64,10 @@ export const getFallbackStrategies = (level) => {
       'Try the Pomodoro Technique: 25 minutes of focus, then a 5-minute break.',
       'Put your phone away 1 hour before bed.',
       'Drink enough water throughout the day.',
+      'Write your three most important tasks each morning and start with the hardest.',
+      'Talk to a friend about what is stressing you instead of keeping it in.',
+      'Spend 15 minutes outdoors or doing light exercise daily.',
+      'Keep weekends for at least one activity that is just for fun.',
     ],
     Moderate: [
       'Consider talking to the guidance counselor for support.',
@@ -67,6 +76,10 @@ export const getFallbackStrategies = (level) => {
       'Break large tasks into smaller steps with their own deadlines.',
       'Move your body for at least 20 minutes a day.',
       'Join a study group or peer support circle.',
+      'Keep the same sleep and wake time every day, even on weekends.',
+      'Notice negative thoughts and ask, "Is this really true?"',
+      'Cut back on caffeine after lunch.',
+      'Say no to extra commitments while your workload is heavy.',
     ],
     High: [
       'Please schedule a consultation with the guidance counselor as soon as possible.',
@@ -76,6 +89,9 @@ export const getFallbackStrategies = (level) => {
       'Focus on one small, doable task at a time.',
       'Protect your sleep with a calm bedtime routine.',
       'Asking for help is a sign of strength, not weakness.',
+      'Try 4-7-8 breathing: inhale 4, hold 7, exhale 8.',
+      'Ask your professors for an extension if you are overwhelmed — many will understand.',
+      'Avoid being alone for long periods; stay near people who care about you.',
     ],
   }
   return strategies[level] || strategies.Mild

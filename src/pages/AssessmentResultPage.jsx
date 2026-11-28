@@ -118,7 +118,8 @@ export default function AssessmentResultPage() {
     let cancelled = false
     const level = assessment.stress_level || getStressLevel(assessment.percentage)
 
-    if (Array.isArray(assessment.ai_suggestions) && assessment.ai_suggestions.length > 0) {
+    // Older cached lists had only 6-8 items; those are regenerated once on the server
+    if (Array.isArray(assessment.ai_suggestions) && assessment.ai_suggestions.length >= 10) {
       setAiSuggestions(assessment.ai_suggestions)
       setFromAI(true)
       return
