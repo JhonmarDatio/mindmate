@@ -134,9 +134,13 @@ ON CONFLICT (id) DO UPDATE SET
 -- PART 3: SET CORRECT ROLES FOR TEST ACCOUNTS
 -- ============================================================
 
-UPDATE public.profiles SET role = 'superadmin' WHERE email = 'admin@test.com';
-UPDATE public.profiles SET role = 'counselor'  WHERE email = 'counselor@test.com';
-UPDATE public.profiles SET role = 'student'    WHERE email = 'student@test.com';
+-- ⚠ DEVELOPMENT ONLY — DO NOT RUN ON PRODUCTION.
+-- Anyone who registers one of these emails would be promoted. On production,
+-- assign roles from the Super Admin "Manage Accounts" page instead, and
+-- delete these test accounts before going live.
+-- UPDATE public.profiles SET role = 'superadmin' WHERE email = 'admin@test.com';
+-- UPDATE public.profiles SET role = 'counselor'  WHERE email = 'counselor@test.com';
+-- UPDATE public.profiles SET role = 'student'    WHERE email = 'student@test.com';
 
 
 -- ============================================================
