@@ -1,162 +1,133 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
+import { BookOpen, ChevronDown } from 'lucide-react'
 import { StudentLayout } from '../components/Layout'
+import CopingRelatedReading from '../components/CopingRelatedReading'
 import { getCopingStrategies } from '../utils/assessmentUtils'
-import { Wind, BookOpen, Heart, Users } from 'lucide-react'
+import { copingGuides } from './copingGuides'
+
+const levels = ['Low', 'Mild', 'Moderate', 'High']
+
+const startingGuide = {
+  Low: 'study-breaks',
+  Mild: 'grounding',
+  Moderate: 'journaling',
+  High: 'asking-for-support',
+}
 
 const CopingStrategiesPage = () => {
   const [selectedLevel, setSelectedLevel] = useState('Low')
-
-  const strategies = {
-    Low: getCopingStrategies('Low'),
-    Mild: getCopingStrategies('Mild'),
-    Moderate: getCopingStrategies('Moderate'),
-    High: getCopingStrategies('High'),
-  }
-
-  const categories = [
-    {
-      title: 'Breathing Exercises',
-      icon: Wind,
-      color: 'text-teal-600',
-      bg: 'bg-teal-50',
-      items: [
-        { title: '4-7-8 Breathing', desc: 'Inhale for 4 seconds, hold for 7 seconds, exhale for 8 seconds. Repeat 4 times.' },
-        { title: 'Box Breathing', desc: 'Inhale 4 sec → Hold 4 sec → Exhale 4 sec → Hold 4 sec. Repeat 5 cycles.' },
-        { title: 'Belly Breathing', desc: 'Place hand on stomach. Breathe deeply through nose, feel belly rise. Exhale slowly through mouth.' }
-      ]
-    },
-    {
-      title: 'Journaling Prompts',
-      icon: BookOpen,
-      color: 'text-blue-600',
-      bg: 'bg-blue-50',
-      items: [
-        { title: 'Gratitude Journal', desc: 'Write 3 things you are grateful for today, no matter how small.' },
-        { title: 'Emotion Check-in', desc: 'Describe how you feel right now in 3 sentences. What triggered this feeling?' },
-        { title: 'Letter to Yourself', desc: 'Write a kind, encouraging letter to your future self.' }
-      ]
-    },
-    {
-      title: 'Physical Activities',
-      icon: Heart,
-      color: 'text-emerald-600',
-      bg: 'bg-emerald-50',
-      items: [
-        { title: '5-Minute Stretch', desc: 'Stretch your neck, shoulders, arms, and legs. Hold each stretch for 15 seconds.' },
-        { title: 'Walk & Observe', desc: 'Take a 10-minute walk. Notice 5 things you see, 4 you hear, 3 you feel.' },
-        { title: 'Dance Break', desc: 'Put on your favorite song and dance freely for 3 minutes.' }
-      ]
-    },
-    {
-      title: 'Social Support',
-      icon: Users,
-      color: 'text-amber-600',
-      bg: 'bg-amber-50',
-      items: [
-        { title: 'Reach Out', desc: 'Send a message to a friend or family member you trust. You don’t have to be alone.' },
-        { title: 'Study Buddy', desc: 'Find a classmate to study with. Shared effort reduces stress.' },
-        { title: 'Talk to Someone', desc: 'Visit your guidance counselor. They are trained to help and want to support you.' }
-      ]
-    }
-  ]
+  const [openGuide, setOpenGuide] = useState(null)
+  const recommendedGuide = copingGuides.find((guide) => guide.id === startingGuide[selectedLevel])
 
   return (
     <StudentLayout>
-      {/* MAIN CONTAINER: Ginagawa nitong centered at malinis ang buong scrollable canvas */}
-      <div className="flex min-h-screen flex-col items-center bg-[#f8fbfa] px-4 py-6">
-        <div className="w-full max-w-4xl flex flex-col">
+      <div className="mx-auto max-w-5xl">
+        <header className="rounded-3xl border border-emerald-900/10 bg-[#e3f3ed] p-5 sm:p-8">
+          <BookOpen aria-hidden="true" className="mb-4 h-8 w-8 text-emerald-700" />
+          <h1 className="text-3xl font-bold tracking-tight text-emerald-950 sm:text-4xl">Coping Strategies</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-emerald-950/80 sm:text-base">
+            Find a guide for stressful school days, from getting through a presentation to asking someone for support.
+          </p>
+        </header>
 
-          {/* PAGE TITLE HEADER */}
-          <div className="mb-6 flex flex-col items-start">
-            <div className="flex items-center gap-2.5 text-[#064e3b] text-2xl font-bold">
-              <BookOpen className="w-6 h-6 text-teal-700 stroke-[2.5]" />
-              <h2 className="tracking-tight">Coping Strategies</h2>
-            </div>
-            <p className="mt-1 text-sm font-medium text-[#5c7b83]">Practical techniques to help you manage stress and improve well-being.</p>
-          </div>
-
-          {/* PILL TAB CONTROLS (Naka-center at flat ang modern look) */}
-          <div className="mb-8 flex w-full max-w-xl gap-1 self-center rounded-xl border border-[#d7e9e4] bg-[#e8f5f1] p-1">
-            {['Low', 'Mild', 'Moderate', 'High'].map((level) => (
+        <section aria-labelledby="stress-heading" className="mt-6 rounded-2xl border border-emerald-900/10 bg-white p-4 sm:p-6">
+          <h2 id="stress-heading" className="text-lg font-bold text-emerald-950">Choose a stress level</h2>
+          <div role="group" aria-labelledby="stress-heading" className="mt-3 grid max-w-sm grid-cols-4 gap-1 rounded-xl bg-emerald-50 p-1">
+            {levels.map((level) => (
               <button
                 key={level}
+                type="button"
+                aria-pressed={selectedLevel === level}
                 onClick={() => setSelectedLevel(level)}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all duration-200
-                  ${selectedLevel === level
-                    ? 'bg-white text-slate-800 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-700'
-                  }`}
+                className={`min-h-11 rounded-lg px-1 text-sm font-semibold transition-colors focus-visible:outline-emerald-700 ${
+                  selectedLevel === level ? 'bg-emerald-800 text-white' : 'text-emerald-950 hover:bg-emerald-100'
+                }`}
               >
                 {level}
               </button>
             ))}
           </div>
+          <div className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-950">
+            {selectedLevel === 'High' && (
+              <p className="mb-2 font-semibold">{getCopingStrategies('High')[0].title}</p>
+            )}
+            <p className="font-medium">Suggested reading</p>
+            <a
+              href={`#${recommendedGuide.id}`}
+              onClick={() => setOpenGuide(recommendedGuide.id)}
+              className="mt-1 inline-block font-semibold text-emerald-800 underline underline-offset-4"
+            >
+              {recommendedGuide.title}
+            </a>
+          </div>
+          <details className="group mt-3">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md text-sm font-semibold text-emerald-900 focus-visible:outline-emerald-700 [&::-webkit-details-marker]:hidden">
+              More suggestions for this level
+              <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
+            </summary>
+            <ul className="ml-5 list-disc space-y-2 pb-1 pt-2 text-sm leading-relaxed text-slate-700">
+              {getCopingStrategies(selectedLevel).map(({ title }) => <li key={title}>{title}</li>)}
+            </ul>
+          </details>
+        </section>
 
-          {/* SECTION 1: RECOMMENDED COPING STRATEGIES (Direktang nakalutang sa flat canvas gaya ng mockup mo) */}
-          <div className="mb-14 w-full">
-            <div className="flex items-center gap-2 text-teal-800 font-bold mb-4 text-xs tracking-wide uppercase">
-              <BookOpen className="w-4 h-4 text-teal-600 stroke-[2.5]" />
-              <h3>Recommended Coping Strategies</h3>
-            </div>
-
-            {/* List entries na may malalambot na gray backgrounds */}
-            <div className="space-y-3">
-              {strategies[selectedLevel].map((strategy, idx) => (
-                <div 
-                  key={idx} 
-                  className="flex items-center gap-4 bg-gray-100/60 border border-gray-200/20 rounded-xl px-5 py-4"
+        <section aria-labelledby="library-heading" className="mt-8">
+          <h2 id="library-heading" className="mb-4 text-2xl font-bold tracking-tight text-emerald-950">Reading Library</h2>
+          <div className="grid items-start gap-4 xl:grid-cols-2">
+            {copingGuides.map(({ id, topic, icon: Icon, title, summary, reading, steps, example, prompt }) => (
+              <details
+                key={id}
+                id={id}
+                open={openGuide === id}
+                className="group scroll-mt-4 rounded-2xl border border-emerald-900/10 bg-white shadow-sm open:border-emerald-200"
+              >
+                <summary
+                  onClick={(event) => {
+                    event.preventDefault()
+                    setOpenGuide(openGuide === id ? null : id)
+                  }}
+                  className="flex cursor-pointer list-none gap-3 rounded-2xl p-4 hover:bg-emerald-50/60 focus-visible:outline-emerald-700 sm:gap-4 sm:p-5 [&::-webkit-details-marker]:hidden"
                 >
-                  <div className="w-5 h-5 rounded-full bg-teal-50 text-teal-700 flex items-center justify-center text-[11px] font-bold shrink-0">
-                    {idx + 1}
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
+                    <Icon aria-hidden="true" className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-semibold text-emerald-800">{topic}</span>
+                    <span className="mt-1 block text-lg font-bold leading-snug text-emerald-950">{title}</span>
+                    <span className="mt-2 block text-sm leading-relaxed text-slate-600">{summary}</span>
+                    <span className="mt-3 block text-sm font-semibold text-emerald-800 group-open:hidden">Read guide</span>
+                  </span>
+                  <ChevronDown aria-hidden="true" className="mt-1 h-5 w-5 shrink-0 text-emerald-800 group-open:rotate-180" />
+                </summary>
+                <div className="space-y-4 border-t border-emerald-100 px-4 py-5 text-sm leading-relaxed text-slate-700 sm:px-5">
+                  {reading.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+                  <div>
+                    <h3 className="mb-2 font-bold text-emerald-950">Try it</h3>
+                    <ol className="ml-5 list-decimal space-y-2">
+                      {steps.map((step) => <li key={step}>{step}</li>)}
+                    </ol>
                   </div>
-                  <p className="text-slate-700 text-[13px] font-medium leading-relaxed">
-                    {strategy.title || strategy}
-                  </p>
+                  <div className="rounded-xl bg-emerald-50 p-4">
+                    <h3 className="mb-1 font-bold text-emerald-950">School-day example</h3>
+                    <p>{example}</p>
+                  </div>
+                  <div>
+                    <h3 className="mb-1 font-bold text-emerald-950">Reflect</h3>
+                    <p>{prompt}</p>
+                  </div>
+                  <CopingRelatedReading guideId={id} />
                 </div>
-              ))}
-            </div>
+              </details>
+            ))}
           </div>
+        </section>
 
-          {/* SECTION 2: TECHNIQUES BY CATEGORY */}
-          <div className="w-full">
-            <h3 className="text-md font-bold text-slate-900 tracking-tight mb-5">Techniques by Category</h3>
-            
-            {/* 2-Column Grid para sa malalaking malilinis na panels */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {categories.map((cat, idx) => {
-                const IconComponent = cat.icon
-                return (
-                  <div key={idx} className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm flex flex-col">
-                    
-                    {/* Category Box Title Header */}
-                    <div className="flex items-center gap-3 mb-5 pb-2.5 border-b border-gray-50">
-                      <div className={`p-2 rounded-xl ${cat.bg}`}>
-                        <IconComponent className={`w-4 h-4 ${cat.color}`} />
-                      </div>
-                      <h4 className="font-bold text-slate-800 text-sm tracking-wide">{cat.title}</h4>
-                    </div>
-
-                    {/* Sub-item light grey sub-panels inside the main block card */}
-                    <div className="space-y-3 flex-1">
-                      {cat.items.map((item, i) => (
-                        <div key={i} className="bg-gray-50/80 border border-gray-100/40 rounded-xl p-4">
-                          <h5 className="font-bold text-slate-800 text-xs mb-1">
-                            {item.title}
-                          </h5>
-                          <p className="text-[11px] text-gray-400 leading-relaxed font-semibold">
-                            {item.desc}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-
-        </div>
+        <p className="mt-6 text-sm text-slate-600">
+          Further reading from the World Health Organization.{' '}
+          <a href="https://www.who.int/publications/i/item/9789240003927" className="font-semibold text-emerald-800 underline underline-offset-4">
+            Doing What Matters in Times of Stress
+          </a>
+        </p>
       </div>
     </StudentLayout>
   )

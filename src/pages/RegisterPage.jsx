@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { signUp } from '../utils/authUtils'
 import PasswordStrengthIndicator from '../components/PasswordStrengthIndicator'
@@ -86,7 +86,7 @@ const RegisterPage = () => {
 
   return (
    <div
-    className="h-screen overflow-hidden flex items-center justify-center p-4 relative"
+    className="min-h-screen flex items-center justify-center px-4 py-8 relative"
     style={{ backgroundImage: "url('/background.png')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}
   >
     {/* Dark overlay */}

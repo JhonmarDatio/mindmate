@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { ShieldCheck, History, ChevronDown, ChevronUp } from 'lucide-react'
 
@@ -30,8 +30,9 @@ const AssessmentPage = () => {
   const navigate = useNavigate()
   const { user } = useAuth()
 
-  // Get today's questions — rotates daily
-  const todayQuestions = getDailyQuestions()
+  // Today's questions — fixed for this visit, so the text can't change
+  // mid-assessment if the student is still answering past midnight.
+  const [todayQuestions] = useState(getDailyQuestions)
   const ASSESSMENT_QUESTIONS = todayQuestions.map((q) => q.text)
 
   const [currentQuestion, setCurrentQuestion] = useState(0)
@@ -56,27 +57,28 @@ const AssessmentPage = () => {
   }, [user])
 
   // AUTO NEXT QUESTION
+  // `advancing` blocks extra clicks during the 250ms transition, so a
+  // double-click can no longer skip a question or add an extra answer.
+  const advancing = useRef(false)
   const handleAnswerChange = (score) => {
-    const newAnswers = [...answers]
+    if (advancing.current) return
+    advancing.current = true
 
-    newAnswers[currentQuestion] = score
+    setAnswers((prev) => {
+      const next = [...prev]
+      next[currentQuestion] = score
+      return next
+    })
 
-    setAnswers(newAnswers)
-
-    // AUTO NEXT
-    if (
-      currentQuestion <
-      ASSESSMENT_QUESTIONS.length - 1
-    ) {
-      setTimeout(() => {
-        setCurrentQuestion((prev) => prev + 1)
-      }, 250)
-    } else {
-      // SHOW CONSENT PAGE
-      setTimeout(() => {
+    const isLast = currentQuestion >= ASSESSMENT_QUESTIONS.length - 1
+    setTimeout(() => {
+      if (isLast) {
         setShowConsentPage(true)
-      }, 250)
-    }
+      } else {
+        setCurrentQuestion((prev) => Math.min(prev + 1, ASSESSMENT_QUESTIONS.length - 1))
+      }
+      advancing.current = false
+    }, 250)
   }
 
   const handlePrevious = () => {
@@ -86,14 +88,7 @@ const AssessmentPage = () => {
   }
 
   const handleSubmit = async () => {
-    if (!consentChecked) {
-      setError(
-        'Please confirm your consent before submitting.'
-      )
-
-      return
-    }
-
+    // Consent is optional: without it the result is shared anonymously
     if (answers.some((ans) => ans === null)) {
       setError(
         'Please answer all questions before submitting.'
@@ -176,8 +171,7 @@ const AssessmentPage = () => {
               <p className="text-gray-600 mb-8 max-w-lg">
                 Before submitting your assessment,
                 please review the consent option
-                below. Your responses are private by
-                default.
+                below. Sharing your name is optional.
               </p>
 
               {/* CONSENT BOX */}
@@ -207,7 +201,11 @@ const AssessmentPage = () => {
                 </label>
               </div>
 
-             
+              <p className="w-full text-left text-sm text-gray-500 mb-6">
+                {consentChecked
+                  ? 'The guidance counselor will see your name and results so they can reach out to you.'
+                  : 'If you leave this unchecked, your result is still counted but shown to the guidance office as Anonymous — they will not see your name or email.'}
+              </p>
 
               {/* ERROR */}
               {error && (
@@ -234,9 +232,7 @@ const AssessmentPage = () => {
 
                 <button
                   onClick={handleSubmit}
-                  disabled={
-                    loading || !consentChecked
-                  }
+                  disabled={loading}
                   className="flex-1 bg-teal-600 hover:bg-teal-700 text-white rounded-xl py-3 font-medium transition disabled:opacity-50"
                 >
                   {loading

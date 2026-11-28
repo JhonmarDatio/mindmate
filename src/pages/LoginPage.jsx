@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { signIn, resendVerificationEmail } from '../utils/authUtils'
 import { Brain, Eye, EyeOff, ArrowRight } from 'lucide-react'
@@ -50,7 +50,7 @@ const LoginPage = () => {
   }
 
   return (  
-    <div style={{
+    <div className="px-4 py-6 sm:px-12" style={{
       minHeight: '100vh',
       width: '100%',
       display: 'flex',
@@ -60,7 +60,6 @@ const LoginPage = () => {
       backgroundSize: 'cover',
       backgroundPosition: 'center',
       backgroundRepeat: 'no-repeat',
-      padding: '24px 48px',
       boxSizing: 'border-box',
       fontFamily: 'Arial, sans-serif',
     }}>
@@ -74,8 +73,8 @@ const LoginPage = () => {
         gap: '0px',
       }}>
 
-        {/* ══ LEFT PANEL ══ */}
-        <div style={{ width: '520px', flexShrink: 0, display: 'flex', flexDirection: 'column', paddingLeft: '40px', paddingRight: '32px' }}>
+        {/* ══ LEFT PANEL (large screens only) ══ */}
+        <div className="hidden lg:flex" style={{ width: '520px', flexShrink: 0, flexDirection: 'column', paddingLeft: '40px', paddingRight: '32px' }}>
 
           {/* Brand */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '28px' }}>
@@ -150,13 +149,13 @@ const LoginPage = () => {
         </div>
 
         {/* ══ RIGHT PANEL — Login Card ══ */}
-        <div style={{
-          width: '400px',
-          minWidth: '400px',
+        <div className="px-6 pt-10 pb-8 sm:px-11 sm:pt-14 sm:pb-12" style={{
+          width: '100%',
+          maxWidth: '400px',
+          flexShrink: 0,
           background: 'rgba(255,255,255,0.97)',
           borderRadius: '20px',
           boxShadow: '0 8px 40px rgba(0,0,0,0.13)',
-          padding: '56px 44px 48px',
           boxSizing: 'border-box',
         }}>
 

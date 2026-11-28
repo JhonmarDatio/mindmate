@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { StudentLayout } from '../components/Layout'
 import { useAuth } from '../contexts/AuthContext'
 import { logMood, getUserMoodHistory, getUserAssessments } from '../utils/databaseUtils'
@@ -118,6 +118,7 @@ const MoodTrackerPage = () => {
     setHistoryLoading(false)
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { loadData() }, [user])
 
   const handleSubmit = async (e) => {

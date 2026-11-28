@@ -258,7 +258,6 @@ export const updateUserProfile = async (userId, updates) => {
 export const onAuthStateChange = (callback) => {
   try {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      console.log('Auth state changed:', event, session?.user?.email)
       callback(session, event)
     })
 

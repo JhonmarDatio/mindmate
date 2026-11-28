@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { SuperAdminLayout } from '../components/Layout'
 import { UserCog, Trash2, ShieldCheck, GraduationCap, Stethoscope, Search } from 'lucide-react'
 import { getAllUsers, updateUserRole, deleteUser } from '../utils/databaseUtils'
@@ -193,7 +193,8 @@ const SuperAdminUsersPage = () => {
               </div>
             </div>
             <p className="text-sm text-gray-600 mb-6">
-              Are you sure you want to permanently remove this user?
+              Are you sure you want to permanently remove this user? Their login account and all of their
+              assessments, mood logs and chat history will be deleted.
             </p>
             <div className="flex gap-3">
               <button
@@ -217,7 +218,7 @@ const SuperAdminUsersPage = () => {
         <p className="font-bold text-gray-500 mb-1">Admin Notice:</p>
         <ul className="list-disc list-inside space-y-0.5 pl-1">
           <li>Changing a user's role takes effect immediately on their next login.</li>
-          <li>Deleting a user removes their account but does NOT delete their assessment or chat data.</li>
+          <li>Deleting a user removes their login account together with their assessment, mood and chat data.</li>
           <li>You cannot delete your own account from this panel.</li>
         </ul>
       </div>

@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { SuperAdminLayout } from '../components/Layout'
 import { useAuth } from '../contexts/AuthContext'
 import { getAllUsers, getDashboardStats, getSystemAnalytics } from '../utils/databaseUtils'
 import {
-  ShieldCheck, UserCog, Users, Activity,
+  ShieldCheck, Users, Activity,
   TrendingUp, AlertTriangle,
   ClipboardList, MessageSquare, Info,
 } from 'lucide-react'
@@ -31,14 +30,14 @@ const SuperAdminDashboard = () => {
         await Promise.all([getAllUsers(), getDashboardStats(), getSystemAnalytics()])
 
       const userList = users || []
-      const dist     = dashStats?.stressDistribution || {}
+      const dist = dashStats?.stressDistribution || { Low: 0, Mild: 0, Moderate: 0, High: 0 }
 
       setStats({
         totalUsers:       userList.length,
         students:         userList.filter((u) => u.role === 'student').length,
         counselors:       userList.filter((u) => u.role === 'counselor').length,
         totalAssessments: dashStats?.totalAssessments || 0,
-        highRisk:         dist.High || 0,
+        highRisk:         dist?.High || 0,
         chatLogs:         dashStats?.chatLogs || 0,
       })
       setDistribution(dist)
@@ -67,9 +66,6 @@ const SuperAdminDashboard = () => {
   const pieData = ['Low', 'Mild', 'Moderate', 'High']
     .map((l) => ({ name: l, value: distribution[l] || 0 }))
     .filter((d) => d.value > 0)
-
-  // Intervention rate ring segments
-  const total = 0
 
   return (
     <SuperAdminLayout pageTitle="System Management">
