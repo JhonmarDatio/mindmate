@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
-import { isRecoveryPending, RECOVERY_EVENT } from './supabaseClient'
+import { supabase, isRecoveryPending, RECOVERY_EVENT } from './supabaseClient'
 import LoadingSpinner from './components/LoadingSpinner'
 
 // Public pages (small, loaded eagerly)
@@ -59,14 +59,22 @@ const RecoveryGuard = () => {
   const navigate = useNavigate()
 
   useEffect(() => {
-    const goToReset = () => {
-      if (isRecoveryPending() && window.location.pathname !== '/reset-password') {
+    let active = true
+    const goToReset = async () => {
+      if (!isRecoveryPending() || window.location.pathname === '/reset-password') return
+      // Wait until Supabase has read the token from the link's URL hash.
+      // Navigating earlier would drop the hash and lose the recovery session.
+      await supabase.auth.getSession()
+      if (active && isRecoveryPending() && window.location.pathname !== '/reset-password') {
         navigate('/reset-password', { replace: true })
       }
     }
     goToReset()
     window.addEventListener(RECOVERY_EVENT, goToReset)
-    return () => window.removeEventListener(RECOVERY_EVENT, goToReset)
+    return () => {
+      active = false
+      window.removeEventListener(RECOVERY_EVENT, goToReset)
+    }
   }, [location.pathname, navigate])
 
   return null
