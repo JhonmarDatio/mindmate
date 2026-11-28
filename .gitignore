@@ -31,3 +31,9 @@ dist-ssr
 # Build outputs
 /build
 /out
+
+# Old nested repository (not part of this project)
+/mindmate/
+
+# Supabase CLI local state
+supabase/.temp/

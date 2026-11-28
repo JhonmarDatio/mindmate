@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { signUp } from '../utils/authUtils'
 import PasswordStrengthIndicator from '../components/PasswordStrengthIndicator'
@@ -10,7 +10,6 @@ const RegisterPage = () => {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [role, setRole] = useState('student')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -57,15 +56,13 @@ const RegisterPage = () => {
       const hasUpperCase = /[A-Z]/.test(password)
       const hasLowerCase = /[a-z]/.test(password)
       const hasNumbers = /\d/.test(password)
-      const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(password)
-
       if (!hasUpperCase || !hasLowerCase || !hasNumbers) {
         setError('Password must contain uppercase, lowercase, and numbers')
         setLoading(false)
         return
       }
 
-      const result = await signUp(email, password, name, role)
+      const result = await signUp(email, password, name)
 
       if (!result.success) {
         setError(result.error || 'Failed to create account')
@@ -88,8 +85,14 @@ const RegisterPage = () => {
   }
 
   return (
-   <div className="h-screen overflow-hidden bg-gradient-to-br from-teal-950 via-teal-900 to-teal-800 flex items-center justify-center p-4">
-    <div className="w-full max-w-md">
+   <div
+    className="min-h-screen flex items-center justify-center px-4 py-8 relative"
+    style={{ backgroundImage: "url('/background.png')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}
+  >
+    {/* Dark overlay */}
+    <div className="absolute inset-0 bg-teal-950/60"></div>
+
+    <div className="relative z-10 w-full max-w-md">
 
       {/* Logo Only */}
       <div className="flex justify-center mb-1">

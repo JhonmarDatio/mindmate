@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { Bot } from 'lucide-react'
 
 const LoadingSpinner = () => {
@@ -20,6 +20,7 @@ const LoadingSpinner = () => {
       setTextIndex((prevIndex) => (prevIndex + 1) % loadingPhrases.length)
     }, 2500)
     return () => clearInterval(interval)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return (

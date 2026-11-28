@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react'
 import { StudentLayout } from '../components/Layout'
 import { useAuth } from '../contexts/AuthContext'
 import {
-  saveChatMessage,
   getChatSessions,
   getSessionMessages,
 } from '../utils/databaseUtils'
@@ -14,9 +13,16 @@ import {
 
 // ── helpers ───────────────────────────────────────────────────
 const WELCOME = {
-  id: 'welcome',
-  role: 'assistant',
-  content: "Hi there! 😊 I'm MindMate, your friendly AI companion. I'm here to listen and support you. How are you feeling today?",
+  en: {
+    id: 'welcome',
+    role: 'assistant',
+    content: "Hi there! 😊 I'm MindMate, your supportive AI companion.\n\nI'm here specifically to support your mental health and emotional well-being. Is there something about stress, anxiety, sleep, or how you're feeling that I can help with?\n\nYou can share anything that's on your mind — I'm here to listen without judgment and offer practical support.",
+  },
+  tl: {
+    id: 'welcome',
+    role: 'assistant',
+    content: "Kumusta! 😊 Ako si MindMate, ang iyong supportive AI companion.\n\nNandito ako para suportahan ang iyong mental health at emotional well-being. May nararamdaman ka ba tungkol sa stress, anxiety, tulog, o kung paano ka ngayon?\n\nPuwede mong ibahagi ang anumang nasa isip mo — nandito ako para makinig nang walang paghatol at mag-alok ng praktikal na suporta.",
+  },
 }
 
 const genSessionId = () =>
@@ -42,7 +48,7 @@ export default function ChatPage() {
 
   const [sessions, setSessions]             = useState([])
   const [activeSession, setActiveSession]   = useState(null)
-  const [messages, setMessages]             = useState([WELCOME])
+  const [messages, setMessages]             = useState([WELCOME.en])
   const [inputValue, setInputValue]         = useState('')
   const [loading, setLoading]               = useState(false)
   const [historyLoading, setHistoryLoading] = useState(true)
@@ -81,14 +87,14 @@ export default function ChatPage() {
       setMessages(formatted)
       setRiskDetected(formatted.some((m) => m.isRisk))
     } else {
-      setMessages([WELCOME])
+      setMessages([WELCOME.en])
     }
   }
 
   // New chat
   const startNewChat = () => {
     setActiveSession(genSessionId())
-    setMessages([WELCOME])
+    setMessages([WELCOME.en])
     setRiskDetected(false)
     setHistoryOpen(false)
   }
@@ -114,8 +120,8 @@ export default function ChatPage() {
 
     if (detectCrisis(userMsg.content)) setRiskDetected(true)
 
-    // Pass conversation history for context-aware AI responses
-    const result = await processChatMessage(userMsg.content, messages)
+    // The Edge Function replies, classifies risk and saves the log server-side
+    const result = await processChatMessage(userMsg.content, messages, sessionId)
     const botMsg = {
       id: `${Date.now()}-a`,
       role: 'assistant',
@@ -124,8 +130,7 @@ export default function ChatPage() {
       isRisk: result.riskFlag,
     }
     setMessages((prev) => [...prev, botMsg])
-
-    await saveChatMessage(user.id, userMsg.content, result.response, result.riskFlag, sessionId)
+    if (result.riskFlag) setRiskDetected(true)
 
     // Refresh session list
     const { sessions: s } = await getChatSessions(user.id)
@@ -255,7 +260,7 @@ export default function ChatPage() {
                   )}
 
                   <div className={`max-w-[78%] flex flex-col gap-1 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-                    <div className={`px-4 py-3 rounded-2xl text-sm leading-relaxed ${
+                    <div className={`px-4 py-3 rounded-2xl text-sm leading-relaxed whitespace-pre-line ${
                       msg.role === 'user'
                         ? 'bg-teal-600 text-white rounded-br-sm'
                         : 'bg-gray-50 border border-gray-200 text-gray-800 rounded-bl-sm'
@@ -335,6 +340,11 @@ export default function ChatPage() {
             <p className="text-[10px] text-gray-400 text-center mt-2">
               MindMate is an AI assistant and does not provide medical diagnoses. For emergencies call{' '}
               <span className="text-red-500 font-semibold">NCMH Crisis Hotline 1553</span>
+            </p>
+            <p className="text-[10px] text-gray-500 text-center mt-1">
+              <ShieldAlert className="inline w-3 h-3 mr-0.5 -mt-0.5 text-gray-400" aria-hidden="true" />
+              For your safety, messages that suggest you may be at risk are shared with the Gordon College
+              guidance office, together with your name, so a counselor can reach out to you.
             </p>
           </div>
         </div>

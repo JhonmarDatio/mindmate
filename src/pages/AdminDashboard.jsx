@@ -1,12 +1,16 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { CounselorLayout } from '../components/Layout'
 import { getDashboardStats, getAllAssessments } from '../utils/databaseUtils'
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
+import { 
+  PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid
+} from 'recharts'
 import { FileText, AlertTriangle, TrendingUp, Users, Eye, EyeOff } from 'lucide-react'
 
 const AdminDashboard = () => {
   const [stats, setStats] = useState(null)
   const [recentSubmissions, setRecentSubmissions] = useState([])
+  const [allAssessments, setAllAssessments] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -22,10 +26,10 @@ const AdminDashboard = () => {
           setStats(dashboardStats)
         }
 
-        // Recent submissions from Supabase (consented only, latest 5)
+        // All submissions (non-consented ones come back anonymised)
         const { assessments } = await getAllAssessments()
-        const sorted = (assessments || []).slice(0, 5)
-        setRecentSubmissions(sorted)
+        setAllAssessments(assessments || [])
+        setRecentSubmissions((assessments || []).slice(0, 5))
       } catch (err) {
         console.error('Dashboard error:', err)
         setError(err.message)
@@ -45,6 +49,18 @@ const AdminDashboard = () => {
         { name: 'High', value: stats.stressDistribution.High || 0 },
       ].filter((item) => item.value > 0)
     : []
+
+  // Assessments per day for the last 7 days, by stress level
+  const weeklyData = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date()
+    date.setDate(date.getDate() - (6 - i))
+    const sameDay = allAssessments.filter((a) => new Date(a.created_at).toDateString() === date.toDateString())
+    const count = (level) => sameDay.filter((a) => a.stress_level === level).length
+    return {
+      day: date.toLocaleDateString('en-US', { weekday: 'short' }),
+      Low: count('Low'), Mild: count('Mild'), Moderate: count('Moderate'), High: count('High'),
+    }
+  })
 
   // Sakto sa kulay ng dinala mong UI dashboard screenshot
   const COLORS = {
@@ -80,156 +96,254 @@ const AdminDashboard = () => {
     <CounselorLayout pageTitle="Counselor Dashboard">
       <p className="text-gray-500 text-sm mb-8 -mt-2">Overview of student mental health assessment data.</p>
 
-      {/* Quick Stats - 4 Columns Layout na may square indicators sa taas */}
+      {/* Modern Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         
         {/* Total Assessments */}
-        <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
-          <div className="w-10 h-10 bg-[#e6f7f4] rounded-lg flex items-center justify-center mb-4">
-            <FileText className="w-5 h-5 text-[#00a884]" />
+        <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition-all">
+          <div className="w-11 h-11 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-xl flex items-center justify-center mb-3 shadow-lg">
+            <FileText className="w-5 h-5 text-white" />
           </div>
+          <p className="text-sm text-gray-500 font-medium mb-1">Total Assessments</p>
           <p className="text-3xl font-bold text-gray-900">{loading ? '-' : stats?.totalAssessments || 0}</p>
-          <p className="text-gray-400 text-xs mt-1">Total Assessments</p>
         </div>
 
         {/* Students at Risk */}
-        <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
-          <div className="w-10 h-10 bg-red-50 rounded-lg flex items-center justify-center mb-4">
-            <AlertTriangle className="w-5 h-5 text-red-400" />
+        <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition-all">
+          <div className="w-11 h-11 bg-gradient-to-br from-red-500 to-rose-600 rounded-xl flex items-center justify-center mb-3 shadow-lg">
+            <AlertTriangle className="w-5 h-5 text-white" />
           </div>
+          <p className="text-sm text-gray-500 font-medium mb-1">Students at Risk</p>
           <p className="text-3xl font-bold text-gray-900">{loading ? '-' : stats?.stressDistribution?.High || 0}</p>
-          <p className="text-gray-400 text-xs mt-1">Students at Risk</p>
         </div>
 
         {/* Low Stress */}
-        <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
-          <div className="w-10 h-10 bg-green-50 rounded-lg flex items-center justify-center mb-4">
-            <TrendingUp className="w-5 h-5 text-green-400" />
+        <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition-all">
+          <div className="w-11 h-11 bg-gradient-to-br from-emerald-500 to-green-600 rounded-xl flex items-center justify-center mb-3 shadow-lg">
+            <TrendingUp className="w-5 h-5 text-white" />
           </div>
+          <p className="text-sm text-gray-500 font-medium mb-1">Low Stress</p>
           <p className="text-3xl font-bold text-gray-900">{loading ? '-' : stats?.stressDistribution?.Low || 0}</p>
-          <p className="text-gray-400 text-xs mt-1">Low Stress</p>
         </div>
 
         {/* Consented */}
-        <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
-          <div className="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center mb-4">
-            <Users className="w-5 h-5 text-blue-400" />
+        <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition-all">
+          <div className="w-11 h-11 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center mb-3 shadow-lg">
+            <Users className="w-5 h-5 text-white" />
           </div>
+          <p className="text-sm text-gray-500 font-medium mb-1">Consented</p>
           <p className="text-3xl font-bold text-gray-900">{loading ? '-' : stats?.consentedCount || 0}</p>
-          <p className="text-gray-400 text-xs mt-1">Consented</p>
         </div>
 
       </div>
 
-      {/* 2-Column Split Section for Distribution and Submissions */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* Main Charts Section - Side by Side */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         
-        {/* Left Card: Stress Level Distribution (Donut Format) */}
-        <div className="lg:col-span-5 bg-white rounded-xl border border-gray-100 p-6 shadow-sm min-h-[440px] flex flex-col justify-between">
-          <h3 className="text-md font-bold text-gray-800">Stress Level Distribution</h3>
+        {/* Left: Weekly Bar Chart */}
+        <div className="bg-white rounded-3xl border border-gray-100 p-8 shadow-lg">
+          <div className="flex items-start justify-between mb-6">
+            <div>
+              <h3 className="text-gray-500 font-medium text-sm uppercase tracking-wide mb-2">Total Assessments</h3>
+              <p className="text-5xl font-bold text-gray-900">{loading ? '-' : stats?.totalAssessments || 0}</p>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="flex items-center justify-center py-32">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            </div>
+          ) : (
+            <div className="w-full h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart 
+                  data={weeklyData}
+                  margin={{ top: 10, right: 0, left: -20, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
+                  <XAxis 
+                    dataKey="day" 
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: '#9ca3af', fontSize: 13, fontWeight: 500 }}
+                  />
+                  <YAxis 
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: '#9ca3af', fontSize: 12 }}
+                  />
+                  <Tooltip 
+                    contentStyle={{
+                      backgroundColor: 'white',
+                      border: 'none',
+                      borderRadius: '16px',
+                      boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)',
+                      padding: '12px 16px'
+                    }}
+                    cursor={{ fill: 'rgba(99, 102, 241, 0.05)', radius: 8 }}
+                  />
+                  <Bar dataKey="High" stackId="a" fill={COLORS.High} radius={[0, 0, 0, 0]} />
+                  <Bar dataKey="Moderate" stackId="a" fill={COLORS.Moderate} radius={[0, 0, 0, 0]} />
+                  <Bar dataKey="Mild" stackId="a" fill={COLORS.Mild} radius={[0, 0, 0, 0]} />
+                  <Bar dataKey="Low" stackId="a" fill={COLORS.Low} radius={[12, 12, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+              
+              {/* Custom Legend Below Chart */}
+              <div className="flex items-center justify-center gap-6 mt-4 pt-4 border-t border-gray-100">
+                <div className="flex items-center gap-2">
+                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS.High }}></div>
+                  <span className="text-xs text-gray-600 font-medium">High Risk</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS.Moderate }}></div>
+                  <span className="text-xs text-gray-600 font-medium">Moderate</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS.Mild }}></div>
+                  <span className="text-xs text-gray-600 font-medium">Mild</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS.Low }}></div>
+                  <span className="text-xs text-gray-600 font-medium">Low</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Right: Donut Chart Distribution */}
+        <div className="bg-white rounded-3xl border border-gray-100 p-8 shadow-lg">
+          <div className="mb-6">
+            <h3 className="text-gray-500 font-medium text-sm uppercase tracking-wide mb-2">Stress Distribution</h3>
+            <p className="text-5xl font-bold text-gray-900">{loading ? '-' : stats?.totalAssessments || 0}</p>
+            <p className="text-xs text-gray-400 mt-2">Total Assessments</p>
+          </div>
           
           {loading ? (
-            <p className="text-gray-400 text-center py-8 my-auto text-sm">Loading Chart Data...</p>
+            <div className="flex items-center justify-center py-32">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+            </div>
           ) : pieData.length > 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center my-4">
-              <div className="w-full h-52 relative">
+            <div className="flex items-center justify-between gap-8">
+              {/* Left: Donut Chart */}
+              <div className="flex-shrink-0 w-64 h-64 relative">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
                       data={pieData}
                       cx="50%"
                       cy="50%"
-                      innerRadius={65}   // Mas manipis na ring para maging malinis ang donut look
-                      outerRadius={90}
+                      innerRadius={70}
+                      outerRadius={100}
                       paddingAngle={3}
                       dataKey="value"
+                      stroke="#ffffff"
+                      strokeWidth={4}
                     >
                       {pieData.map((entry) => (
                         <Cell key={`cell-${entry.name}`} fill={COLORS[entry.name]} />
                       ))}
                     </Pie>
-                    <Tooltip />
+                    <Tooltip 
+                      contentStyle={{
+                        backgroundColor: 'white',
+                        border: 'none',
+                        borderRadius: '16px',
+                        boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)',
+                        padding: '12px'
+                      }}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
 
-              {/* Legend Layout na may text at color squares sa ilalim ng tsart */}
-              <div className="grid grid-cols-4 gap-2 w-full text-center mt-4 border-t border-gray-50 pt-4">
-                {['Low', 'Mild', 'Moderate', 'High'].map((level) => (
-                  <div key={level} className="flex flex-col items-center">
-                    <div className="flex items-center gap-1">
-                      <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: COLORS[level] }}></span>
-                      <span className="text-xs font-semibold text-gray-600">{level}</span>
+              {/* Right: Legend with Values */}
+              <div className="flex-1 space-y-4">
+                {[
+                  { name: 'High Risk', key: 'High', color: COLORS.High },
+                  { name: 'Moderate', key: 'Moderate', color: COLORS.Moderate },
+                  { name: 'Mild Stress', key: 'Mild', color: COLORS.Mild },
+                  { name: 'Low Stress', key: 'Low', color: COLORS.Low },
+                ].map((item) => {
+                  const value = stats?.stressDistribution?.[item.key] || 0
+                  const total = stats?.totalAssessments || 1
+                  const percentage = Math.round((value / total) * 100)
+                  
+                  return (
+                    <div key={item.key}>
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center gap-2">
+                          <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: item.color }}></div>
+                          <span className="text-sm text-gray-600 font-medium">{item.name}</span>
+                        </div>
+                        <span className="text-lg font-bold text-gray-900">{percentage}%</span>
+                      </div>
+                      <div className="text-2xl font-bold text-gray-900">{value.toLocaleString()}</div>
                     </div>
-                    <span className="text-xs text-gray-400 font-bold mt-0.5">
-                      {stats?.stressDistribution?.[level] || 0}
-                    </span>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           ) : (
-            <p className="text-gray-400 text-center py-8 my-auto text-sm">No assessment records found</p>
+            <p className="text-gray-400 text-center py-32 text-sm">No assessment records found</p>
           )}
         </div>
+      </div>
 
-        {/* Right Card: Recent Submissions Container */}
-        <div className="lg:col-span-7 bg-white rounded-xl border border-gray-100 p-6 shadow-sm min-h-[440px] flex flex-col">
-          <h3 className="text-md font-bold text-gray-800 mb-4">Recent Submissions</h3>
-          
-          {loading ? (
-            <p className="text-gray-400 text-center py-8 my-auto text-sm">Loading Submissions...</p>
-          ) : recentSubmissions.length > 0 ? (
-            <div className="space-y-2 flex-1 overflow-y-auto max-h-[340px] pr-1 scrollbar-thin">
-              {recentSubmissions.map((submission, index) => {
-                const stressLevel = submission.stress_level
-                const percentage = submission.percentage || 0
-                const colorClass = getStressColor(stressLevel)
-                const isAnonymous = submission.anonymous === true
-                
-                // Fallback structure para sa rendering ng name string
-                const displayStudentName = isAnonymous 
-                  ? 'Anonymous' 
-                  : (submission.student_name || submission.user_name || `Student ${submission.user_id?.substring(0, 6) || 'Unknown'}`)
+      {/* Recent Submissions - Full Width Below */}
+      <div className="bg-white rounded-3xl border border-gray-100 p-8 shadow-lg">
+        <h3 className="text-gray-500 font-medium text-sm uppercase tracking-wide mb-6">Recent Submissions</h3>
+        
+        {loading ? (
+          <p className="text-gray-400 text-center py-12 text-sm">Loading Submissions...</p>
+        ) : recentSubmissions.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {recentSubmissions.map((submission, index) => {
+              const stressLevel = submission.stress_level
+              const percentage = submission.percentage || 0
+              const colorClass = getStressColor(stressLevel)
+              const isAnonymous = submission.consent_status !== true
+              
+              const displayStudentName = isAnonymous 
+                ? 'Anonymous' 
+                : (submission.student_name || 'Unknown Student')
 
-                return (
-                  <div key={index} className="flex items-center justify-between p-3 bg-gray-50/70 rounded-xl border border-transparent hover:border-gray-100 transition-all">
-                    <div className="flex items-center gap-3">
-                      {isAnonymous ? (
-                        <div className="p-2 bg-gray-100 rounded-full flex-shrink-0">
-                          <EyeOff className="w-4 h-4 text-gray-400" />
-                        </div>
-                      ) : (
-                        <div className="p-2 bg-emerald-50 rounded-full flex-shrink-0">
-                          <Eye className="w-4 h-4 text-emerald-500" />
-                        </div>
-                      )}
-                      <div>
-                        <p className={`text-sm font-semibold ${isAnonymous ? 'text-gray-400 italic' : 'text-gray-800'}`}>
-                          {displayStudentName}
-                        </p>
-                        <p className="text-[11px] text-gray-400 mt-0.5 font-medium">
-                          {new Date(submission.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} - {new Date(submission.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
-                        </p>
+              return (
+                <div key={index} className="flex items-center justify-between p-4 bg-gray-50 rounded-2xl border border-gray-100 hover:border-gray-200 hover:shadow-md transition-all">
+                  <div className="flex items-center gap-3">
+                    {isAnonymous ? (
+                      <div className="p-2.5 bg-gray-100 rounded-xl flex-shrink-0">
+                        <EyeOff className="w-5 h-5 text-gray-400" />
                       </div>
-                    </div>
-                    
-                    {/* Percentage at dynamic label badging */}
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs font-semibold text-gray-400">{percentage}%</span>
-                      <span className={`text-[11px] font-bold px-3 py-1 rounded-full border min-w-[75px] text-center capitalize ${colorClass}`}>
-                        {stressLevel.toLowerCase()}
-                      </span>
+                    ) : (
+                      <div className="p-2.5 bg-emerald-50 rounded-xl flex-shrink-0">
+                        <Eye className="w-5 h-5 text-emerald-500" />
+                      </div>
+                    )}
+                    <div>
+                      <p className={`text-sm font-bold ${isAnonymous ? 'text-gray-400 italic' : 'text-gray-800'}`}>
+                        {displayStudentName}
+                      </p>
+                      <p className="text-xs text-gray-400 mt-1 font-medium">
+                        {new Date(submission.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      </p>
                     </div>
                   </div>
-                )
-              })}
-            </div>
-          ) : (
-            <p className="text-gray-400 text-center py-8 my-auto text-sm">No student submissions available</p>
-          )}
-        </div>
-
+                  
+                  <div className="flex flex-col items-end gap-2">
+                    <span className="text-sm font-bold text-gray-600">{percentage}%</span>
+                    <span className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border capitalize ${colorClass}`}>
+                      {stressLevel.toLowerCase()}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <p className="text-gray-400 text-center py-12 text-sm">No student submissions available</p>
+        )}
       </div>
 
       {/* Static bottom layout information note disclaimer */}

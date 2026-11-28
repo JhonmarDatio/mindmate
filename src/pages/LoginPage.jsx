@@ -1,64 +1,39 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { signIn, resendVerificationEmail } from '../utils/authUtils'
-import { Brain, Smile, MessagesSquare, AlertTriangle, BookOpen, Eye, EyeOff } from 'lucide-react'
+import { Brain, Eye, EyeOff, ArrowRight } from 'lucide-react'
 
 const LoginPage = () => {
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
+  const [email, setEmail]     = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError]     = useState('')
   const [showResendEmail, setShowResendEmail] = useState(false)
-  const [resendingEmail, setResendingEmail] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
+  const [resendingEmail, setResendingEmail]   = useState(false)
+  const [showPassword, setShowPassword]       = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
     setShowResendEmail(false)
     setLoading(true)
-
     try {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-      if (!emailRegex.test(email)) {
-        setError('Please enter a valid email address')
-        setLoading(false)
-        return
-      }
-
-      if (!password || password.length < 6) {
-        setError('Please enter a valid password')
-        setLoading(false)
-        return
-      }
-
+      if (!emailRegex.test(email)) { setError('Please enter a valid email address'); setLoading(false); return }
+      if (!password || password.length < 6) { setError('Please enter a valid password'); setLoading(false); return }
       const authResult = await signIn(email, password)
-
       if (!authResult.success) {
         setError(authResult.error || 'Failed to sign in. Please check your credentials.')
-        if (authResult.error && authResult.error.includes('verify your email')) {
-          setShowResendEmail(true)
-        }
+        if (authResult.error?.includes('verify your email')) setShowResendEmail(true)
         setLoading(false)
         return
       }
-
-      // Navigate immediately based on role in auth metadata — no extra DB fetch needed
-      const role = authResult.user?.user_metadata?.role || 'student'
-
-      if (role === 'superadmin') {
-        navigate('/superadmin', { replace: true })
-      } else if (role === 'counselor') {
-        navigate('/counselor', { replace: true })
-      } else {
-        navigate('/', { replace: true })
-      }
-      setLoading(false)
-
-    } catch (err) {
-      console.error('Login error:', err)
+      // App.jsx routes from the database-backed profile after AuthContext loads.
+      navigate('/', { replace: true })
+    } catch {
       setError('An unexpected error occurred. Please try again.')
+    } finally {
       setLoading(false)
     }
   }
@@ -66,177 +41,226 @@ const LoginPage = () => {
   const handleResendVerification = async () => {
     setResendingEmail(true)
     setError('')
-
     try {
       const result = await resendVerificationEmail(email)
-
-      if (result.success) {
-        navigate('/verify-email', { state: { email } })
-      } else {
-        setError(result.error || 'Failed to resend verification email')
-      }
-    } catch (err) {
-      console.error('Resend error:', err)
-      setError('Failed to resend email. Please try again.')
-    } finally {
-      setResendingEmail(false)
-    }
+      if (result.success) navigate('/verify-email', { state: { email } })
+      else setError(result.error || 'Failed to resend verification email')
+    } catch { setError('Failed to resend email. Please try again.') }
+    finally { setResendingEmail(false) }
   }
 
-  return (
-  <div className="min-h-screen bg-gradient-to-br from-teal-950 via-teal-900 to-teal-800 flex items-center justify-center px-4 relative overflow-hidden">
+  return (  
+    <div className="px-4 py-6 sm:px-12" style={{
+      minHeight: '100vh',
+      width: '100%',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundImage: "url('/background.png')",
+      backgroundSize: 'cover',
+      backgroundPosition: 'center',
+      backgroundRepeat: 'no-repeat',
+      boxSizing: 'border-box',
+      fontFamily: 'Arial, sans-serif',
+    }}>
+      {/* Row wrapper */}
+      <div style={{
+        width: '100%',
+        maxWidth: '1100px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '0px',
+      }}>
 
-    {/* Background Shapes */}
-    <div className="absolute top-20 left-10 w-24 h-24 bg-white/5 rounded-3xl rotate-12"></div>
-    <div className="absolute bottom-16 right-20 w-40 h-40 bg-white/5 rounded-3xl rotate-12"></div>
+        {/* ══ LEFT PANEL (large screens only) ══ */}
+        <div className="hidden lg:flex" style={{ width: '520px', flexShrink: 0, flexDirection: 'column', paddingLeft: '40px', paddingRight: '32px' }}>
 
-    {/* Main Container */}
-    <div className="w-full max-w-4xl min-h-[180px] rounded-[28px] overflow-hidden shadow-2xl flex">
-
-      {/* LEFT SIDE */}
-      <div className="hidden md:flex flex-col justify-center w-[55%] bg-gradient-to-br from-teal-950 to-teal-800 p-10 text-white">
-
-        {/* Logo */}
-        <div className="flex items-center gap-3 mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-teal-600 flex items-center justify-center">
-            <Brain size={40} />
+          {/* Brand */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '28px' }}>
+            <div style={{
+              width: '56px', height: '56px', borderRadius: '50%',
+              background: '#166534', display: 'flex', alignItems: 'center',
+              justifyContent: 'center', flexShrink: 0,
+            }}>
+              <Brain size={30} color="white" strokeWidth={1.8} />
+            </div>
+            <div>
+              <p style={{ fontSize: '30px', fontWeight: '800', color: '#14532d', lineHeight: 1 }}>MindMate</p>
+              <p style={{ fontSize: '13px', color: '#166534', marginTop: '4px', fontWeight: '600' }}>AI-Powered Mental Health Support System</p>
+            </div>
           </div>
 
-          <h1 className="text-2xl font-bold"></h1>
-        </div>
+          {/* Headline */}
+          <h1 style={{ fontSize: '62px', fontWeight: '800', lineHeight: 1.05, color: '#14532d', marginBottom: '20px' }}>
+            Your <span style={{ fontWeight: '900' }}>Mental</span><br />
+            Health <span style={{ color: '#16a34a', fontWeight: '900' }}>Matters</span>
+          </h1>
 
-        <h2 className="text-4xl font-extrabold leading-tight">
-          MindMate – <br />
-          <span className="text-teal-300">AI-Powered</span>
-          <br />
-          Mental Health <br />
-          Support System
-        </h2>
+          {/* Subtitle */}
+          <p style={{ fontSize: '16px', color: '#1a5c38', lineHeight: 1.7, marginBottom: '36px', maxWidth: '340px', fontWeight: '600' }}>
+            A comprehensive web application providing<br />mental health support through a smart system.
+          </p>
 
-        <p className="mt-5 text-gray-300 leading-relaxed text-sm">
-          A comprehensive web application providing mental health support through smart system.
-        </p>
-
-        <div className="grid grid-cols-2 gap-3 mt-8 text-white">
-  
-  <div className="bg-white/10 rounded-xl px-4 py-3 text-sm backdrop-blur-md flex items-center gap-2">
-    <AlertTriangle size={18} />
-    Stress Assessment
-  </div>
-
-  <div className="bg-white/10 rounded-xl px-4 py-3 text-sm backdrop-blur-md flex items-center gap-2">
-    <Smile size={18} />
-    Mood Tracking
-  </div>
-
-  <div className="bg-white/10 rounded-xl px-4 py-3 text-sm backdrop-blur-md flex items-center gap-2">
-    <MessagesSquare size={18} />
-    AI Support Chat
-  </div>
-
-  <div className="bg-white/10 rounded-xl px-4 py-3 text-sm backdrop-blur-md flex items-center gap-2">
-    <BookOpen size={18} />
-    Coping Strategies
-  </div>
-
-</div>
-      </div>
-
-      {/* RIGHT SIDE */}
-      <div className="w-full md:w-[45%] bg-white flex flex-col justify-center p-8">
-
-        {/* Logo */}
-        <div className="flex justify-center mb-6">
-          <div className="w-16 h-16 rounded-2xl overflow-hidden shadow-lg bg-white flex items-center justify-center">
-            <img
-              src="/gordon-college-logo.png"
-              alt="MindMate Logo"
-              className="w-full h-full object-cover"
-            />
+          {/* 4 Features */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px 50px', maxWidth: '420px' }}>
+            {[
+              {
+                icon: <svg viewBox="0 0 24 24" fill="none" stroke="#166534" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{width:'20px',height:'20px'}}><path d="M12 2a9 9 0 1 0 9 9"/><path d="M12 6v6l4 2"/></svg>,
+                title: 'Stress Assessment',
+                desc: 'Understand your mental well-being',
+              },
+              {
+                icon: <svg viewBox="0 0 24 24" fill="none" stroke="#166534" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{width:'20px',height:'20px'}}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>,
+                title: 'Mood Tracking',
+                desc: 'Track your progress over time',
+              },
+              {
+                icon: <svg viewBox="0 0 24 24" fill="none" stroke="#166534" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{width:'20px',height:'20px'}}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
+                title: 'AI Support Chat',
+                desc: 'Talk to our AI assistant anytime',
+              },
+              {
+                icon: <svg viewBox="0 0 24 24" fill="none" stroke="#166534" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{width:'20px',height:'20px'}}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>,
+                title: 'Coping Strategies',
+                desc: 'Learn healthy ways to manage stress',
+              },
+            ].map((f, i) => (
+              <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+                <div style={{
+                  width: '44px', height: '44px', borderRadius: '12px',
+                  background: 'rgba(187,247,208,0.65)', display: 'flex',
+                  alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                }}>
+                  {f.icon}
+                </div>
+                <div>
+                  <p style={{ fontSize: '14px', fontWeight: '700', color: '#14532d', marginBottom: '2px' }}>{f.title}</p>
+                  <p style={{ fontSize: '12px', color: '#166534', lineHeight: 1.5, fontWeight: '600' }}>{f.desc}</p>
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
 
-        {/* Title */}
-        <div className="text-center mb-6">
-          <h2 className="text-3xl font-bold text-gray-800">USER LOGIN</h2>
-          <p className="text-gray-500 mt-2 text-sm">
-            Sign in to access your MindMate portal
+          {/* Tagline */}
+          <p style={{ marginTop: '40px', fontSize: '24px', color: '#14532d', fontStyle: 'italic', fontFamily: 'Arial, sans-serif', fontWeight: '700' }}>
+            You're not alone ♡
           </p>
         </div>
 
-        {/* Error */}
-        {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-100 text-red-600 text-sm">
-            {error}
-            {showResendEmail && (
-              <button
-                onClick={handleResendVerification}
-                disabled={resendingEmail}
-                className="mt-2 w-full bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded-lg text-sm font-semibold transition disabled:opacity-50"
-              >
-                {resendingEmail ? 'Sending...' : 'Resend Verification Email'}
+        {/* ══ RIGHT PANEL — Login Card ══ */}
+        <div className="px-6 pt-10 pb-8 sm:px-11 sm:pt-14 sm:pb-12" style={{
+          width: '100%',
+          maxWidth: '400px',
+          flexShrink: 0,
+          background: 'rgba(255,255,255,0.97)',
+          borderRadius: '20px',
+          boxShadow: '0 8px 40px rgba(0,0,0,0.13)',
+          boxSizing: 'border-box',
+        }}>
+
+          {/* Gordon College Logo */}
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
+            <img src="/gordon-college-logo.png" alt="Gordon College"
+              style={{ width: '90px', height: '90px', objectFit: 'contain' }} />
+          </div>
+
+          {/* Title */}
+          <h2 style={{ textAlign: 'center', fontSize: '25px', fontWeight: '900',
+            color: '#111827', letterSpacing: '2px', margin: '0 0 6px' }}>
+            USER LOGIN
+          </h2>
+          <p style={{ textAlign: 'center', fontSize: '13px', color: '#6b7280', marginBottom: '24px', fontWeight: '600' }}>
+            Sign in to access your MindMate portal
+          </p>
+
+          {/* Error */}
+          {error && (
+            <div style={{ marginBottom: '16px', padding: '10px 14px', borderRadius: '10px',
+              background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', fontSize: '13px' }}>
+              {error}
+              {showResendEmail && (
+                <button onClick={handleResendVerification} disabled={resendingEmail}
+                  style={{ marginTop: '8px', width: '100%', background: '#dc2626', color: 'white',
+                    border: 'none', borderRadius: '8px', padding: '8px', fontSize: '13px',
+                    fontWeight: '600', cursor: 'pointer', opacity: resendingEmail ? 0.5 : 1 }}>
+                  {resendingEmail ? 'Sending...' : 'Resend Verification Email'}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Form */}
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+
+            {/* Email */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px',
+              border: '1px solid #d1d5db', borderRadius: '10px', padding: '12px 14px', background: 'white' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="1.8"
+                strokeLinecap="round" strokeLinejoin="round" style={{ width: '16px', height: '16px', flexShrink: 0 }}>
+                <rect x="2" y="4" width="20" height="16" rx="2"/>
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+              </svg>
+              <input type="email" value={email} onChange={e => setEmail(e.target.value)}
+                required placeholder="example@gmail.com"
+                style={{ flex: 1, border: 'none', outline: 'none', fontSize: '13px',
+                  color: '#374151', background: 'transparent' }} />
+            </div>
+
+            {/* Password */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px',
+              border: '1px solid #d1d5db', borderRadius: '10px', padding: '12px 14px', background: 'white' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="1.8"
+                strokeLinecap="round" strokeLinejoin="round" style={{ width: '16px', height: '16px', flexShrink: 0 }}>
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+              <input type={showPassword ? 'text' : 'password'} value={password}
+                onChange={e => setPassword(e.target.value)} required placeholder="Password"
+                style={{ flex: 1, border: 'none', outline: 'none', fontSize: '13px',
+                  color: '#374151', background: 'transparent' }} />
+              <button type="button" onClick={() => setShowPassword(!showPassword)}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: 0 }}>
+                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
               </button>
-            )}
-          </div>
-        )}
+            </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Forgot password */}
+            <div style={{ textAlign: 'right' }}>
+              <Link to="/forgot" style={{ fontSize: '13px', color: '#15803d', fontWeight: '500', textDecoration: 'none' }}>
+                Forgot password?
+              </Link>
+            </div>
 
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            placeholder="Email address"
-            className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-          />
-
-          <div className="relative">
-            <input
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              placeholder="Password"
-              className="w-full px-4 py-3 pr-12 rounded-xl border border-gray-200 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 transition"
+            {/* LOGIN button */}
+            <button type="submit" disabled={loading} style={{
+              width: '100%', background: '#166534', color: 'white', border: 'none',
+              borderRadius: '50px', padding: '14px', fontSize: '15px', fontWeight: '700',
+              letterSpacing: '2px', cursor: loading ? 'not-allowed' : 'pointer',
+              opacity: loading ? 0.7 : 1, display: 'flex', alignItems: 'center',
+              justifyContent: 'center', gap: '8px', transition: 'background 0.2s',
+            }}
+            onMouseEnter={e => { if (!loading) e.currentTarget.style.background = '#14532d' }}
+            onMouseLeave={e => { e.currentTarget.style.background = '#166534' }}
             >
-              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+              {loading ? 'Signing in...' : <><span>LOGIN</span><ArrowRight size={17} /></>}
             </button>
-          </div>
 
-          <div className="flex justify-end">
-            <Link to="/forgot" className="text-sm text-gray-500 hover:text-teal-600">
-              Forgot password?
+          </form>
+
+          {/* Register */}
+          <p style={{ textAlign: 'center', fontSize: '13px', color: '#6b7280', marginTop: '20px', fontWeight: '600' }}>
+            Don't have an account?{' '}
+            <Link to="/register" style={{ color: '#15803d', fontWeight: '700', textDecoration: 'none' }}>
+              Create Account
             </Link>
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-gradient-to-r from-teal-600 to-teal-700 hover:opacity-90 text-white font-bold py-3 rounded-xl shadow-lg transition duration-300"
-          >
-            {loading ? 'Signing in...' : 'LOGIN'}
-          </button>
-
-        </form>
-
-        <div className="mt-5 text-center text-sm text-gray-500">
-          Don’t have an account?{' '}
-          <Link to="/register" className="text-teal-600 font-semibold hover:text-teal-700">
-            Create Account
-          </Link>
+          </p>
         </div>
+        {/* end right panel */}
 
       </div>
     </div>
-  </div>
-)
+  )
 }
 
 export default LoginPage

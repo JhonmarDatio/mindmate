@@ -9,8 +9,10 @@ import { supabase } from '../supabaseClient'
  * Creates user in auth.users and profile in profiles table
  * Sends email verification if enabled in Supabase settings
  */
-export const signUp = async (email, password, name, role = 'student') => {
+export const signUp = async (email, password, name) => {
   try {
+    email = email?.trim().toLowerCase()
+
     // Validate inputs
     if (!email || !password || !name) {
       return { success: false, error: 'All fields are required' }
@@ -27,7 +29,6 @@ export const signUp = async (email, password, name, role = 'student') => {
       options: {
         data: {
           name,
-          role,
         },
         emailRedirectTo: `${window.location.origin}/login`,
       },
@@ -37,7 +38,7 @@ export const signUp = async (email, password, name, role = 'student') => {
       console.error('SignUp auth error:', authError)
       
       // Provide user-friendly error messages
-      if (authError.message.includes('already registered')) {
+      if (authError.message.includes('already registered') || authError.message.includes('already been registered')) {
         return { success: false, error: 'This email is already registered. Please sign in instead.' }
       }
       if (authError.message.includes('invalid email')) {
@@ -45,6 +46,9 @@ export const signUp = async (email, password, name, role = 'student') => {
       }
       if (authError.message.includes('weak password')) {
         return { success: false, error: 'Password is too weak. Use a stronger password.' }
+      }
+      if (authError.message.toLowerCase().includes('database error')) {
+        return { success: false, error: 'Supabase could not create the account. Check the profiles table trigger and try again.' }
       }
       
       return { success: false, error: authError.message }
@@ -54,30 +58,15 @@ export const signUp = async (email, password, name, role = 'student') => {
       return { success: false, error: 'User creation failed. Please try again.' }
     }
 
-    // 2. Create profile (the trigger should do this, but we'll ensure it)
-    const { error: profileError } = await supabase
-      .from('profiles')
-      .insert({
-        id: authData.user.id,
-        name,
-        email,
-        role,
-        consent_status: false,
-      })
-
-    if (profileError && !profileError.message.includes('duplicate')) {
-      console.error('Profile creation error:', profileError)
-      // Don't fail signup if profile already exists (trigger may have created it)
-    }
-
     return {
       success: true,
       user: {
         id: authData.user.id,
         email: authData.user.email,
-        user_metadata: { name, role },
+        user_metadata: { name, role: 'student' },
       },
-      needsEmailVerification: authData.user.identities?.length === 0,
+      // With Confirm email enabled, Supabase returns a user but no session.
+      needsEmailVerification: !authData.session,
     }
   } catch (error) {
     console.error('SignUp error:', error)
@@ -92,6 +81,8 @@ export const signUp = async (email, password, name, role = 'student') => {
  */
 export const signIn = async (email, password) => {
   try {
+    email = email?.trim().toLowerCase()
+
     // Validate inputs
     if (!email || !password) {
       return { success: false, error: 'Email and password are required' }
@@ -267,7 +258,6 @@ export const updateUserProfile = async (userId, updates) => {
 export const onAuthStateChange = (callback) => {
   try {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      console.log('Auth state changed:', event, session?.user?.email)
       callback(session, event)
     })
 
@@ -291,6 +281,8 @@ export const onAuthStateChange = (callback) => {
  */
 export const resendVerificationEmail = async (email) => {
   try {
+    email = email?.trim().toLowerCase()
+
     const { error } = await supabase.auth.resend({
       type: 'signup',
       email,

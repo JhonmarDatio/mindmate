@@ -101,20 +101,7 @@ export const getUserMoodHistory = async (userId, days = 30) => {
 // CHAT
 // =======================
 
-export const saveChatMessage = async (userId, message, response, riskFlag = false, sessionId = null) => {
-  try {
-    const { data, error } = await supabase
-      .from('chatbot_logs')
-      .insert({ user_id: userId, message, response, risk_flag: riskFlag, session_id: sessionId })
-      .select()
-      .single()
-
-    if (error) return { success: false, error: error.message }
-    return { success: true, log: data }
-  } catch (error) {
-    return { success: false, error: error.message }
-  }
-}
+// Chat logs are written only by the ai-chat Edge Function (no client INSERT policy).
 
 export const getUserChatHistory = async (userId) => {
   try {
@@ -178,145 +165,84 @@ export const getSessionMessages = async (userId, sessionId) => {
   }
 }
 
-export const getHighRiskMessages = async () => {
+export const getHighRiskMessages = async (limit = 50) => {
   try {
+    // RLS lets staff read only risk-flagged chat logs
     const { data, error } = await supabase
       .from('chatbot_logs')
-      .select('*')
+      .select('id, user_id, message, created_at')
       .eq('risk_flag', true)
       .order('created_at', { ascending: false })
+      .limit(limit)
 
     if (error) return { riskMessages: null, error: error.message }
-    return { riskMessages: data, error: null }
+
+    const userIds = [...new Set((data || []).map((c) => c.user_id))]
+    const profileMap = {}
+    if (userIds.length > 0) {
+      const { data: profilesData } = await supabase
+        .from('profiles')
+        .select('id, name, email')
+        .in('id', userIds)
+      ;(profilesData || []).forEach((p) => { profileMap[p.id] = p })
+    }
+
+    const riskMessages = (data || []).map((c) => ({
+      ...c,
+      student_name:  profileMap[c.user_id]?.name  || 'Unknown Student',
+      student_email: profileMap[c.user_id]?.email || '',
+    }))
+    return { riskMessages, error: null }
   } catch (error) {
     return { riskMessages: null, error: error.message }
   }
 }
 
-export const getHighRiskStudents = async () => {
-  try {
-    const { data, error } = await supabase
-      .from('assessments')
-      .select('*')
-      .eq('consent_status', true)
-      .in('stress_level', ['High', 'Moderate'])
-      .order('created_at', { ascending: false })
-
-    if (error) return { highRiskStudents: null, error: error.message }
-
-    // Keep only the latest per user
-    const seen = new Set()
-    const latest = (data || []).filter((a) => {
-      if (seen.has(a.user_id)) return false
-      seen.add(a.user_id)
-      return true
-    })
-
-    // Fetch profiles for these users
-    const userIds = latest.map((a) => a.user_id)
-    const { data: profilesData } = await supabase
-      .from('profiles')
-      .select('id, name, email')
-      .in('id', userIds)
-
-    const profileMap = {}
-    ;(profilesData || []).forEach((p) => { profileMap[p.id] = p })
-
-    const highRiskStudents = latest.map((a) => ({
-      id:           a.user_id,
-      name:         profileMap[a.user_id]?.name  || 'Anonymous',
-      email:        profileMap[a.user_id]?.email || '',
-      stress_level: a.stress_level,
-      percentage:   a.percentage,
-      date:         a.created_at,
-      has_consent:  a.consent_status,
-    }))
-
-    return { highRiskStudents, error: null }
-  } catch (error) {
-    return { highRiskStudents: null, error: error.message }
-  }
-}
-
 // =======================
 // COUNSELOR / ADMIN
+// Uses SECURITY DEFINER RPCs (see supabase/migrations) so staff see every
+// assessment, but non-consented ones come back without name/email/user_id.
 // =======================
 
-export const getAllAssessments = async (filterStressLevel = null, filterDate = null) => {
+export const getAllAssessments = async (filterStressLevel = null, filterDate = null, latestOnly = false) => {
   try {
-    let query = supabase
-      .from('assessments')
-      .select('id, user_id, score, percentage, stress_level, consent_status, intervention_done, created_at, domain_scores')
-      .eq('consent_status', true)
-      .order('created_at', { ascending: false })
+    const { data, error } = await supabase.rpc('staff_list_assessments', {
+      p_stress_level: filterStressLevel || null,
+      p_since: filterDate ? new Date(filterDate).toISOString() : null,
+      p_latest_only: latestOnly,
+    })
 
-    if (filterStressLevel) query = query.eq('stress_level', filterStressLevel)
-    if (filterDate) query = query.gte('created_at', new Date(filterDate).toISOString())
-
-    const { data: assessmentData, error } = await query
     if (error) return { assessments: null, error: error.message }
-    if (!assessmentData || assessmentData.length === 0) return { assessments: [], error: null }
-
-    // Get all unique user_ids and fetch their profiles in one query
-    const userIds = [...new Set(assessmentData.map((a) => a.user_id))]
-    const { data: profilesData } = await supabase
-      .from('profiles')
-      .select('id, name, email')
-      .in('id', userIds)
-
-    const profileMap = {}
-    ;(profilesData || []).forEach((p) => { profileMap[p.id] = p })
-
-    const assessments = assessmentData.map((a) => ({
-      ...a,
-      student_name:  profileMap[a.user_id]?.name  || null,
-      student_email: profileMap[a.user_id]?.email || null,
-    }))
-
-    return { assessments, error: null }
+    return { assessments: data || [], error: null }
   } catch (error) {
     return { assessments: null, error: error.message }
   }
 }
 
+// Students whose LATEST assessment is Moderate or High
+export const getHighRiskStudents = async () => {
+  const { assessments, error } = await getAllAssessments(null, null, true)
+  if (error) return { highRiskStudents: null, error }
+  return {
+    highRiskStudents: (assessments || []).filter((a) => ['High', 'Moderate'].includes(a.stress_level)),
+    error: null,
+  }
+}
+
 export const getDashboardStats = async () => {
   try {
-    // Total students
-    const { count: totalStudents } = await supabase
-      .from('profiles')
-      .select('*', { count: 'exact', head: true })
-      .eq('role', 'student')
-
-    // ALL consented assessments for distribution (not just latest per user)
-    const { data: assessments, error } = await supabase
-      .from('assessments')
-      .select('user_id, stress_level, created_at, consent_status')
-      .order('created_at', { ascending: false })
-
+    const { data, error } = await supabase.rpc('staff_dashboard_stats')
     if (error) return { stats: null, error: error.message }
-
-    // Chat log count
-    const { count: chatLogs } = await supabase
-      .from('chatbot_logs')
-      .select('*', { count: 'exact', head: true })
-
-    // Use ALL assessments for distribution (shows full picture)
-    const stressDistribution = { Low: 0, Mild: 0, Moderate: 0, High: 0 }
-    ;(assessments || []).forEach((a) => {
-      if (a.stress_level in stressDistribution) stressDistribution[a.stress_level]++
-    })
-
-    const consentedCount = (assessments || []).filter((a) => a.consent_status === true).length
-
-    console.log('stressDistribution:', stressDistribution)
 
     return {
       stats: {
-        totalStudents:    totalStudents || 0,
-        consentedCount,
-        stressDistribution,
-        totalAssessments: (assessments || []).length,
-        chatLogs:         chatLogs || 0,
+        totalStudents:      data.totalStudents || 0,
+        consentedCount:     data.consentedCount || 0,
+        totalAssessments:   data.totalAssessments || 0,
+        chatLogs:           data.chatLogs || 0,
+        flaggedChats:       data.flaggedChats || 0,
+        moodLogs:           data.moodLogs || 0,
+        stressDistribution: { Low: 0, Mild: 0, Moderate: 0, High: 0, ...(data.stressDistribution || {}) },
       },
       error: null,
     }
@@ -333,7 +259,7 @@ export const getAllUsers = async () => {
   try {
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, name, role, consent_status, created_at')
+      .select('id, name, email, role, consent_status, created_at')
       .order('created_at', { ascending: false })
 
     if (error) return { users: null, error: error.message }
@@ -349,11 +275,13 @@ export const updateUserRole = async (userId, newRole) => {
       .from('profiles')
       .update({ role: newRole })
       .eq('id', userId)
-      .select()
-      .single()
+      .select('id') // returns affected rows; empty array = RLS blocked it
 
     if (error) return { success: false, error: error.message }
-    return { success: true, profile: data }
+    if (!data?.length) {
+      return { success: false, error: 'Update blocked or record not found.' }
+    }
+    return { success: true, profile: data[0] }
   } catch (error) {
     return { success: false, error: error.message }
   }
@@ -361,13 +289,15 @@ export const updateUserRole = async (userId, newRole) => {
 
 export const deleteUser = async (userId) => {
   try {
-    const { error } = await supabase
-      .from('profiles')
-      .delete()
-      .eq('id', userId)
-
-    if (error) return { success: false, error: error.message }
-    return { success: true }
+    // Needs the service role to remove the auth account too → Edge Function
+    const { data, error } = await supabase.functions.invoke('admin-users', {
+      body: { action: 'delete', userId },
+    })
+    if (error) {
+      const body = await error.context?.json?.().catch(() => null)
+      return { success: false, error: body?.error || error.message }
+    }
+    return { success: !!data?.success, error: data?.error }
   } catch (error) {
     return { success: false, error: error.message }
   }
@@ -375,105 +305,71 @@ export const deleteUser = async (userId) => {
 
 export const markInterventionDone = async (assessmentId) => {
   try {
-    const { error } = await supabase
-      .from('assessments')
-      .update({ intervention_done: true })
-      .eq('id', assessmentId)
-
+    const { data, error } = await supabase.rpc('staff_mark_intervention_done', {
+      p_assessment_id: assessmentId,
+    })
     if (error) return { success: false, error: error.message }
+    if (!data) return { success: false, error: 'Record not found.' }
     return { success: true }
   } catch (error) {
     return { success: false, error: error.message }
   }
 }
 
-// Legacy helper — some pages still call getData() for superadmin stats
-// Returns empty array so nothing crashes while fully migrated
-export const getData = (_key) => []
-
 export const getSystemAnalytics = async () => {
   try {
-    // Daily assessment submissions for the last 30 days
+    // Daily usage for the last 30 days
     const since = new Date()
     since.setDate(since.getDate() - 29)
     since.setHours(0, 0, 0, 0)
 
-    const { data: assessments } = await supabase
-      .from('assessments')
-      .select('created_at, stress_level, consent_status')
-      .gte('created_at', since.toISOString())
-      .order('created_at', { ascending: true })
+    const [{ data: activity, error: activityError }, { data: history, error: historyError }] = await Promise.all([
+      supabase.rpc('staff_activity_since', { p_since: since.toISOString() }),
+      supabase.rpc('staff_stress_history'),
+    ])
+    if (activityError) return { usageData: [], interventionStats: null, error: activityError.message }
+    if (historyError)  return { usageData: [], interventionStats: null, error: historyError.message }
 
-    const { data: moods } = await supabase
-      .from('mood_tracking')
-      .select('created_at')
-      .gte('created_at', since.toISOString())
-
-    const { data: chats } = await supabase
-      .from('chatbot_logs')
-      .select('created_at')
-      .gte('created_at', since.toISOString())
-
-    // Build daily usage map (last 30 days)
+    const toKey = (d) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     const dayMap = {}
     for (let i = 0; i < 30; i++) {
       const d = new Date(since)
       d.setDate(since.getDate() + i)
-      const key = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      const key = toKey(d)
       dayMap[key] = { date: key, assessments: 0, moods: 0, chats: 0 }
     }
 
-    const toKey = (iso) =>
-      new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-
-    ;(assessments || []).forEach((a) => {
-      const k = toKey(a.created_at)
-      if (dayMap[k]) dayMap[k].assessments++
-    })
-    ;(moods || []).forEach((m) => {
-      const k = toKey(m.created_at)
-      if (dayMap[k]) dayMap[k].moods++
-    })
-    ;(chats || []).forEach((c) => {
-      const k = toKey(c.created_at)
-      if (dayMap[k]) dayMap[k].chats++
+    const field = { assessment: 'assessments', mood: 'moods', chat: 'chats' }
+    ;(activity || []).forEach((row) => {
+      const day = dayMap[toKey(row.created_at)]
+      if (day && field[row.kind]) day[field[row.kind]]++
     })
 
-    const usageData = Object.values(dayMap)
-
-    // Intervention success rate:
-    // Definition: % of students whose LATEST assessment improved (stress level went down)
-    // compared to their PREVIOUS assessment
-    const { data: allAssessments } = await supabase
-      .from('assessments')
-      .select('user_id, stress_level, created_at')
-      .order('created_at', { ascending: true })
-
+    // Intervention success rate: % of students whose latest assessment
+    // improved compared to their previous one
     const userHistory = {}
-    ;(allAssessments || []).forEach((a) => {
-      if (!userHistory[a.user_id]) userHistory[a.user_id] = []
-      userHistory[a.user_id].push(a.stress_level)
+    ;(history || []).forEach((a) => {
+      if (!userHistory[a.student_key]) userHistory[a.student_key] = []
+      userHistory[a.student_key].push(a.stress_level)
     })
 
     const LEVEL_NUM = { Low: 0, Mild: 1, Moderate: 2, High: 3 }
     let improved = 0, worsened = 0, unchanged = 0, singleOnly = 0
 
-    Object.values(userHistory).forEach((history) => {
-      if (history.length < 2) { singleOnly++; return }
-      const prev = LEVEL_NUM[history[history.length - 2]] ?? 2
-      const curr = LEVEL_NUM[history[history.length - 1]] ?? 2
+    Object.values(userHistory).forEach((levels) => {
+      if (levels.length < 2) { singleOnly++; return }
+      const prev = LEVEL_NUM[levels[levels.length - 2]] ?? 2
+      const curr = LEVEL_NUM[levels[levels.length - 1]] ?? 2
       if (curr < prev) improved++
       else if (curr > prev) worsened++
       else unchanged++
     })
 
     const totalWithHistory = improved + worsened + unchanged
-    const successRate = totalWithHistory > 0
-      ? Math.round((improved / totalWithHistory) * 100)
-      : null
+    const successRate = totalWithHistory > 0 ? Math.round((improved / totalWithHistory) * 100) : null
 
     return {
-      usageData,
+      usageData: Object.values(dayMap),
       interventionStats: { improved, worsened, unchanged, singleOnly, successRate },
       error: null,
     }

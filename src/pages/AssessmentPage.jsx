@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { ShieldCheck, History, ChevronDown, ChevronUp } from 'lucide-react'
 
@@ -30,8 +30,9 @@ const AssessmentPage = () => {
   const navigate = useNavigate()
   const { user } = useAuth()
 
-  // Get today's questions — rotates daily
-  const todayQuestions = getDailyQuestions()
+  // Today's questions — fixed for this visit, so the text can't change
+  // mid-assessment if the student is still answering past midnight.
+  const [todayQuestions] = useState(getDailyQuestions)
   const ASSESSMENT_QUESTIONS = todayQuestions.map((q) => q.text)
 
   const [currentQuestion, setCurrentQuestion] = useState(0)
@@ -56,27 +57,28 @@ const AssessmentPage = () => {
   }, [user])
 
   // AUTO NEXT QUESTION
+  // `advancing` blocks extra clicks during the 250ms transition, so a
+  // double-click can no longer skip a question or add an extra answer.
+  const advancing = useRef(false)
   const handleAnswerChange = (score) => {
-    const newAnswers = [...answers]
+    if (advancing.current) return
+    advancing.current = true
 
-    newAnswers[currentQuestion] = score
+    setAnswers((prev) => {
+      const next = [...prev]
+      next[currentQuestion] = score
+      return next
+    })
 
-    setAnswers(newAnswers)
-
-    // AUTO NEXT
-    if (
-      currentQuestion <
-      ASSESSMENT_QUESTIONS.length - 1
-    ) {
-      setTimeout(() => {
-        setCurrentQuestion((prev) => prev + 1)
-      }, 250)
-    } else {
-      // SHOW CONSENT PAGE
-      setTimeout(() => {
+    const isLast = currentQuestion >= ASSESSMENT_QUESTIONS.length - 1
+    setTimeout(() => {
+      if (isLast) {
         setShowConsentPage(true)
-      }, 250)
-    }
+      } else {
+        setCurrentQuestion((prev) => Math.min(prev + 1, ASSESSMENT_QUESTIONS.length - 1))
+      }
+      advancing.current = false
+    }, 250)
   }
 
   const handlePrevious = () => {
@@ -86,14 +88,7 @@ const AssessmentPage = () => {
   }
 
   const handleSubmit = async () => {
-    if (!consentChecked) {
-      setError(
-        'Please confirm your consent before submitting.'
-      )
-
-      return
-    }
-
+    // Consent is optional: without it the result is shared anonymously
     if (answers.some((ans) => ans === null)) {
       setError(
         'Please answer all questions before submitting.'
@@ -159,10 +154,10 @@ const AssessmentPage = () => {
 
   return (
     <StudentLayout pageTitle="Mental Health Assessment">
-      <div className="max-w-2xl mx-auto">
+      <div className="mx-auto max-w-3xl">
         {/* CONSENT PAGE */}
         {showConsentPage ? (
-          <div className="bg-white rounded-3xl shadow-lg border p-8 mt-10 animate-fade">
+          <div className="mt-4 rounded-3xl border border-[#d7e9e4] bg-white p-8 shadow-sm animate-fade">
             <div className="flex flex-col items-center text-center">
               {/* ICON */}
               <div className="w-16 h-16 rounded-2xl bg-teal-100 flex items-center justify-center mb-6">
@@ -176,8 +171,7 @@ const AssessmentPage = () => {
               <p className="text-gray-600 mb-8 max-w-lg">
                 Before submitting your assessment,
                 please review the consent option
-                below. Your responses are private by
-                default.
+                below. Sharing your name is optional.
               </p>
 
               {/* CONSENT BOX */}
@@ -207,7 +201,11 @@ const AssessmentPage = () => {
                 </label>
               </div>
 
-             
+              <p className="w-full text-left text-sm text-gray-500 mb-6">
+                {consentChecked
+                  ? 'The guidance counselor will see your name and results so they can reach out to you.'
+                  : 'If you leave this unchecked, your result is still counted but shown to the guidance office as Anonymous — they will not see your name or email.'}
+              </p>
 
               {/* ERROR */}
               {error && (
@@ -234,9 +232,7 @@ const AssessmentPage = () => {
 
                 <button
                   onClick={handleSubmit}
-                  disabled={
-                    loading || !consentChecked
-                  }
+                  disabled={loading}
                   className="flex-1 bg-teal-600 hover:bg-teal-700 text-white rounded-xl py-3 font-medium transition disabled:opacity-50"
                 >
                   {loading
@@ -249,23 +245,23 @@ const AssessmentPage = () => {
         ) : (
           <>
             {/* PROGRESS BAR */}
-            <div className="mb-8">
+            <div className="mb-8 rounded-2xl border border-[#d7e9e4] bg-[#e8f5f1] p-5">
               <div className="flex justify-between items-center mb-2">
-                <span className="text-sm font-medium text-gray-700">
+                <span className="text-sm font-bold text-[#064e3b]">
                   Question {questionNumber} of{' '}
                   {
                     ASSESSMENT_QUESTIONS.length
                   }
                 </span>
 
-                <span className="text-sm font-medium text-gray-700">
+                <span className="text-sm font-bold text-[#087f68]">
                   {Math.round(progress)}%
                 </span>
               </div>
 
-              <div className="w-full bg-gray-200 rounded-full h-2">
+              <div className="h-2 w-full rounded-full bg-white">
                 <div
-                  className="bg-teal-600 h-2 rounded-full transition-all duration-300"
+                  className="h-2 rounded-full bg-[#087f68] transition-all duration-300"
                   style={{
                     width: `${progress}%`,
                   }}
@@ -276,9 +272,9 @@ const AssessmentPage = () => {
             {/* QUESTION CARD */}
             <div
               key={currentQuestion}
-              className="card mb-8 animate-fade"
+              className="card mb-8 border border-[#d7e9e4] shadow-sm animate-fade"
             >
-              <h3 className="text-xl font-bold text-gray-900 mb-6">
+              <h3 className="mb-6 text-xl font-bold text-[#064e3b]">
                 {
                   ASSESSMENT_QUESTIONS[
                     currentQuestion
@@ -320,7 +316,7 @@ const AssessmentPage = () => {
                         currentQuestion
                       ] === option.value
                         ? 'border-teal-600 bg-teal-50 scale-[1.02]'
-                        : 'border-gray-200 hover:bg-gray-50'
+                        : 'border-[#d7e9e4] hover:bg-[#f4fbf8]'
                     }`}
                   >
                     <span className="flex items-center justify-between">
@@ -328,7 +324,7 @@ const AssessmentPage = () => {
                         {option.label}
                       </span>
 
-                      <span className="text-xs bg-gray-100 px-3 py-1 rounded-full">
+                      <span className="rounded-full bg-[#e8f5f1] px-3 py-1 text-xs text-[#087f68]">
                         Score: {option.value}
                       </span>
                     </span>
@@ -388,7 +384,7 @@ const AssessmentPage = () => {
       <div className="max-w-2xl mx-auto mt-8">
         <button
           onClick={() => setShowHistory((v) => !v)}
-          className="w-full flex items-center justify-between px-5 py-4 bg-white rounded-2xl border border-gray-200 shadow-sm hover:border-teal-300 transition"
+          className="flex w-full items-center justify-between rounded-2xl border border-[#d7e9e4] bg-white px-5 py-4 shadow-sm transition hover:border-[#62b99f]"
         >
           <div className="flex items-center gap-2">
             <History className="w-5 h-5 text-teal-600" />
