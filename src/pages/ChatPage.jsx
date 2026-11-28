@@ -146,10 +146,12 @@ export default function ChatPage() {
   // ── render ────────────────────────────────────────────────
   return (
     <StudentLayout>
-      <div className="max-w-4xl mx-auto h-[calc(100vh-8rem)] flex gap-4">
+      <div className="relative max-w-4xl mx-auto h-[calc(100dvh-8rem)] flex sm:gap-4">
 
-        {/* ── HISTORY PANEL (collapsible) ── */}
-        <div className={`flex-shrink-0 transition-all duration-300 ${historyOpen ? 'w-64' : 'w-0'} overflow-hidden`}>
+        {/* ── HISTORY PANEL (collapsible) ──
+            Phones: slides over the chat instead of squeezing it.
+            Tablets and up: sits beside the chat. */}
+        <div className={`absolute inset-y-0 left-0 z-20 sm:relative sm:inset-auto sm:z-auto flex-shrink-0 transition-all duration-300 ${historyOpen ? 'w-64 max-w-[85%] shadow-xl sm:shadow-none' : 'w-0'} overflow-hidden`}>
           <div className="w-64 h-full bg-white rounded-2xl border border-gray-200 shadow-sm flex flex-col">
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">

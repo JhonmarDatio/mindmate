@@ -199,20 +199,20 @@ const MoodTrackerPage = () => {
         <div className="mb-6 rounded-2xl border border-[#d7e9e4] bg-white p-6 shadow-sm">
           <h3 className="mb-6 text-lg font-bold text-[#064e3b]">How are you feeling right now?</h3>
           <form onSubmit={handleSubmit}>
-            <div className="flex justify-center items-center gap-6 md:gap-8 mb-8">
+            <div className="flex justify-center items-start gap-2 sm:gap-6 md:gap-8 mb-8">
               {moodEmojis.map((mood) => {
                 const MoodIcon = mood.icon
                 const isSelected = moodScore === mood.score
                 return (
                   <button key={mood.score} type="button" onClick={() => setMoodScore(mood.score)}
                     className="flex flex-col items-center gap-2 group focus:outline-none">
-                    <div className={`w-14 h-14 rounded-full border-2 flex items-center justify-center transition-all duration-200
+                    <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 flex items-center justify-center transition-all duration-200
                       ${isSelected
                         ? 'bg-amber-400 border-amber-500 text-gray-900 scale-110 shadow-md ring-4 ring-amber-100'
                         : 'bg-[#f4fbf8] border-[#b7dfd2] text-[#087f68] group-hover:scale-105 group-hover:border-[#62b99f]'}`}>
-                      <MoodIcon className="w-8 h-8 stroke-[1.8]" />
+                      <MoodIcon className="w-7 h-7 sm:w-8 sm:h-8 stroke-[1.8]" />
                     </div>
-                    <span className={`text-xs font-medium transition-colors ${isSelected ? 'text-gray-900 font-semibold' : 'text-gray-400 group-hover:text-gray-600'}`}>
+                    <span className={`whitespace-nowrap text-[11px] sm:text-xs font-medium transition-colors ${isSelected ? 'text-gray-900 font-semibold' : 'text-gray-400 group-hover:text-gray-600'}`}>
                       {mood.label}
                     </span>
                   </button>
